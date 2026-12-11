@@ -1,4 +1,4 @@
-/* Salesradar 1.3.0 — gebundeld uit broncode/src door ipad/bouw.js; niet met de hand wijzigen */
+/* Salesradar 1.4.0 — gebundeld uit broncode/src door ipad/bouw.js; niet met de hand wijzigen */
 (() => {
 const __stub = { fs: { readFileSync() { throw new Error('geen bestand'); } }, path: { join: (...a) => a.join('/'), resolve: () => '' } };
 const __def = {}, __mod = {};
@@ -178,6 +178,7 @@ const raakt = (r, t) => (r.los && r.los.test(t)) || (r.strikt && r.strikt.test(t
 const naamVan = (term) => term.split('|')[0]
   .replace(/\(\?[!=<][^)]*\)/g, '')      // vooruit/terugkijken weg
   .replace(/\([^)]*\)\?/g, '')           // optionele delen weg: "Spring( Boot)?" -> "Spring"
+  .replace(/\[([^\]])[^\]]*\]/g, '$1')       // tekenklasse: "event[- ]?streaming" -> "event-streaming"
   .replace(/\\\./g, '.').replace(/\?/g, '').replace(/[()\\]/g, '').replace(/\s+/g, ' ').trim();
 
 function compileer(tax) {
@@ -558,5 +559,5 @@ module.exports = { moetOphalen, volgende, vorige, vandaagOm, tijden, tekst };
 
 };
 window.SR = { taxonomie: __req('taxonomie'), classify: __req('classify'), dubbel: __req('dubbel'), planner: __req('planner') };
-window.SR_VERSIE = "1.3.0-ipad";
+window.SR_VERSIE = "1.4.0-ipad";
 })();

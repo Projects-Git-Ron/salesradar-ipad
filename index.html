@@ -110,6 +110,15 @@
   .tip { position:fixed; pointer-events:none; background:var(--ink); color:var(--surface); font-size:12px; padding:6px 9px; border-radius:8px;
          white-space:nowrap; transform:translate(-50%,calc(-100% - 10px)); display:none; z-index:10; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:-4px 0 14px; }
+  .pop { position:absolute; z-index:60; width:min(360px, calc(100vw - 24px)); background:var(--surface); color:var(--ink); border:1px solid var(--ring); border-radius:14px;
+         box-shadow:0 12px 32px rgba(0,0,0,.18); padding:14px 16px 12px; font-size:14px; line-height:1.5; }
+  .pop .kop { display:flex; align-items:flex-start; gap:10px; margin-bottom:6px; }
+  .pop .kop b { font-size:17px; flex:1; }
+  .pop .dienst { display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600; color:var(--ink2); margin-bottom:8px; }
+  .pop .dienst i { width:10px; height:10px; border-radius:3px; display:inline-block; }
+  .pop p { margin:0 0 8px; }
+  .pop .noot { font-size:12.5px; color:var(--ink2); margin:0; }
+  .pop .x { border:0; background:none; font-size:20px; line-height:1; cursor:pointer; color:var(--ink2); padding:2px 4px; min-width:32px; min-height:32px; }
   .chip { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; padding:3px 6px 3px 10px; border-radius:999px;
           border:1px solid var(--ink2); background:var(--surface); }
   .hint { font-size:13px; color:var(--ink2); margin:-6px 0 14px; }
@@ -197,9 +206,10 @@
 <section class="about" id="about"></section>
 <div class="tip" id="tip"></div>
 
+<script src="uitleg.js"></script>
 <script src="msal-browser.min.js"></script>
-<script src="salesradar.js?v=1.3.0"></script>
-<script src="ipad.js?v=1.3.0"></script>
+<script src="salesradar.js?v=1.4.0"></script>
+<script src="ipad.js?v=1.4.0"></script>
 <script>
 'use strict';
 // ───────────────────────── vertalingen (standaard Nederlands) ─────────────────────────
@@ -251,6 +261,7 @@ const L = {
     meta: (box, op, bezig, vol, n, g) => `${box}${op ? '' : ' · nog nooit opgehaald'} · ${n} mails in deze periode, waarvan ${g} geen aanvraag`,
     ronde: (st, wanneer, n, vol) => `Laatste ophaalronde: ${wanneer}${n != null ? ` · ${n} nieuwe mail${n === 1 ? '' : 's'}` : ''} · ${st} · volgende: ${vol}`,
     rOk: 'op schema', rAchter: 'ronde gemist, wordt ingehaald', rFout: 'laatste poging mislukt', rBezig: 'bezig met ophalen…', rOm: 'om', vandaag: 'vandaag', morgen: 'morgen',
+    popFilter: (k) => `Het dashboard toont nu alleen aanvragen die <b>${k}</b> noemen. Klik nogmaals op de term (of op ×) om het filter weg te halen.`, popGeen: 'Voor deze term is nog geen uitleg vastgelegd.', popSluit: 'Sluiten', popBuiten: 'buiten het ICU-portfolio', popIcu: 'ICU-dienst',
     nooit: 'nog nooit', fout: (t, m) => `Ophalen mislukt (${t}): ${m}`, serverWeg: 'Salesradar-server reageert niet.',
     loginFout: 'Inloggen mislukt:', opnieuw: 'Opnieuw',
     login: (url, code, tot) => `<b>Log één keer in bij Microsoft</b> met een account dat de Sales-mailbox mag lezen.<br>Ga naar <a href="${url}" target="_blank" rel="noopener">${url}</a> en vul deze code in: <span class="code">${code}</span> <span class="sub">(geldig tot ${tot})</span>`,
@@ -316,6 +327,7 @@ const L = {
     meta: (box, op, bezig, vol, n, g) => `${box}${op ? '' : ' · never fetched'} · ${n} mails in this period, ${g} of which no request`,
     ronde: (st, wanneer, n, vol) => `Last fetch: ${wanneer}${n != null ? ` · ${n} new mail${n === 1 ? '' : 's'}` : ''} · ${st} · next: ${vol}`,
     rOk: 'on schedule', rAchter: 'round missed, catching up', rFout: 'last attempt failed', rBezig: 'fetching…', rOm: 'at', vandaag: 'today', morgen: 'tomorrow',
+    popFilter: (k) => `The dashboard now shows only requests mentioning <b>${k}</b>. Click the term again (or ×) to remove the filter.`, popGeen: 'No explanation recorded for this term yet.', popSluit: 'Close', popBuiten: 'outside the ICU portfolio', popIcu: 'ICU service',
     nooit: 'never', fout: (t, m) => `Fetch failed (${t}): ${m}`, serverWeg: 'Salesradar server is not responding.',
     loginFout: 'Sign-in failed:', opnieuw: 'Try again',
     login: (url, code, tot) => `<b>Sign in to Microsoft once</b> with an account that may read the Sales mailbox.<br>Go to <a href="${url}" target="_blank" rel="noopener">${url}</a> and enter this code: <span class="code">${code}</span> <span class="sub">(valid until ${tot})</span>`,
@@ -587,7 +599,31 @@ function vasteTeksten() {
   $('about').innerHTML = t('about', esc(tijdenTekst(data ? data.meta.ophaalTijd : '07:00,13:00')), esc(data ? data.meta.mailbox : 'sales@icu-it.nl'));
 }
 
+// ───────── uitleg-popup bij een kennisterm ─────────
+let pop = null, popK = null, popRect = null;
+function sluitUitleg() { if (pop) { pop.remove(); pop = null; } }
+function toonUitleg(k, rect) {
+  sluitUitleg(); popK = k; popRect = rect;
+  const u = (window.UITLEG || {})[k];
+  const s = data && data.aanvragen.flatMap(r => r.skills).find(x => x.naam === k);
+  const g = s && s.gebied, icu = g && ICU.includes(g);
+  pop = document.createElement('div');
+  pop.className = 'pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', k);
+  pop.innerHTML = `<div class="kop"><b>${esc(k)}</b><button class="x" data-popweg aria-label="${esc(t('popSluit'))}">×</button></div>` +
+    (g ? `<div class="dienst"><i style="background:${kleurDienst(g)}"></i>${esc(nm(g))} · ${icu ? t('popIcu') : t('popBuiten')}</div>` : '') +
+    `<p>${esc(u ? u[taal === 'en' ? 1 : 0] : t('popGeen'))}</p><p class="noot">${t('popFilter', esc(k))}</p>`;
+  document.body.appendChild(pop);
+  const w = pop.offsetWidth, h = pop.offsetHeight, sx = window.scrollX, sy = window.scrollY;
+  let x = Math.min(Math.max(8, rect.left), window.innerWidth - w - 8);
+  let y = rect.bottom + 6;
+  if (y + h > window.innerHeight - 8 && rect.top - h - 6 > 8) y = rect.top - h - 6;
+  pop.style.left = `${x + sx}px`; pop.style.top = `${y + sy}px`;
+  pop.querySelector('.x').focus({ preventScroll: true });
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pop) { sluitUitleg(); } });
+
 function teken() {
+  if (!filters.skill) sluitUitleg();
   if (!data) return;
   const grens = new Date(Date.now() - dagen * 864e5).toISOString(), grensV = new Date(Date.now() - 2 * dagen * 864e5).toISOString();
   const basis = data.aanvragen.filter(r => !enkel || !r.dubbel);
@@ -672,10 +708,21 @@ async function laad() {
 document.addEventListener('click', async (e) => {
   const w = e.target.closest('[data-weg]');
   if (w) { if (w.dataset.weg === '*') for (const k of Object.keys(filters)) delete filters[k]; else delete filters[w.dataset.weg]; return teken(); }
+  if (e.target.closest('[data-popweg]')) { delete filters.skill; sluitUitleg(); return teken(); }
+  if (pop && e.target.closest('.pop')) return;
   const r = e.target.closest('[data-dim]');
+  if (r && r.dataset.dim === 'skill') {
+    const vakken = [r, ...r.children].map(x => x.getBoundingClientRect()).filter(b => b.width > 0 && b.height > 0);
+    const rect = vakken.length ? { left: Math.min(...vakken.map(b => b.left)), top: Math.min(...vakken.map(b => b.top)), bottom: Math.max(...vakken.map(b => b.bottom)) }
+      : { left: e.clientX, top: e.clientY, bottom: e.clientY }, k = r.dataset.val;
+    zet('skill', k);
+    if (filters.skill === k) toonUitleg(k, rect); else sluitUitleg();
+    return;
+  }
+  if (pop && !e.target.closest('[data-taal]')) sluitUitleg();
   if (r) return zet(r.dataset.dim, r.dataset.val);
   const tl = e.target.closest('[data-taal]');
-  if (tl) { taal = tl.dataset.taal; bewaar(); vasteTeksten(); if (data) { metaTekst(data.meta); teken(); } return; }
+  if (tl) { taal = tl.dataset.taal; bewaar(); vasteTeksten(); if (data) { metaTekst(data.meta); teken(); } if (pop && popK) toonUitleg(popK, popRect); return; }
   if (e.target.id === 'dologin') {
     const x = await fetch('/api/login', { method: 'POST' }).then(y => y.json()).catch(() => ({}));
     if (!x.ok) alert(x.message || t('loginStartFout'));
