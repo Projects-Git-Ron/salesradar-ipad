@@ -110,6 +110,7 @@
   .tip { position:fixed; pointer-events:none; background:var(--ink); color:var(--surface); font-size:12px; padding:6px 9px; border-radius:8px;
          white-space:nowrap; transform:translate(-50%,calc(-100% - 10px)); display:none; z-index:10; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:-4px 0 14px; }
+  .row[data-dim="skill"] .lab, span[data-dim="skill"]:not(.divbar) { cursor:help; text-decoration:underline dotted var(--muted); text-underline-offset:3px; }
   .pop { position:absolute; z-index:60; width:min(360px, calc(100vw - 24px)); background:var(--surface); color:var(--ink); border:1px solid var(--ring); border-radius:14px;
          box-shadow:0 12px 32px rgba(0,0,0,.18); padding:14px 16px 12px; font-size:14px; line-height:1.5; }
   .pop .kop { display:flex; align-items:flex-start; gap:10px; margin-bottom:6px; }
@@ -208,8 +209,8 @@
 
 <script src="uitleg.js"></script>
 <script src="msal-browser.min.js"></script>
-<script src="salesradar.js?v=1.4.0"></script>
-<script src="ipad.js?v=1.4.0"></script>
+<script src="salesradar.js?v=1.4.1"></script>
+<script src="ipad.js?v=1.4.1"></script>
 <script>
 'use strict';
 // ───────────────────────── vertalingen (standaard Nederlands) ─────────────────────────
@@ -217,7 +218,7 @@ const L = {
   nl: {
     loc: 'nl-NL', p28: '4 weken', p90: '3 maanden', p182: '6 maanden', p365: '12 maanden',
     reset: '⟲ Alles resetten', resetTip: 'Zet alles terug naar de beginstand: alleen ICU-diensten, geen andere filters, periode 6 maanden, dubbele aanvragen 1× tellen',
-    hintUit: 'Tip: klik op een balk, dienstnaam of kennis om het hele dashboard daarop te filteren. Alle kaarten tellen dan alleen nog aanvragen met die waarde.',
+    hintUit: 'Tip: klik op een gekleurde balk of dienstnaam om het hele dashboard daarop te filteren; alle kaarten tellen dan alleen nog aanvragen met die waarde. Ga met de muis over de naam van een kennisterm (of tik erop) voor uitleg.',
     hintAan: (f, n) => `<b>Filter actief:</b> alle kaarten tonen nu alleen de ${n} aanvragen met ${f}. Daardoor veranderen ook de andere getallen; bij "Mainframe & Linux" telt bijvoorbeeld alleen nog wat die aanvragen ook vragen. Klik nog eens op dezelfde balk, op × bij het filter of op <b>⟲ Alles resetten</b> om terug te gaan.`,
     en: ' én ',
     hintIcu: '<b>Standaard: alleen aanvragen die bij ICU-diensten passen.</b> Klik op "Alleen ICU-diensten" om alle aanvragen te zien.',
@@ -261,13 +262,13 @@ const L = {
     meta: (box, op, bezig, vol, n, g) => `${box}${op ? '' : ' · nog nooit opgehaald'} · ${n} mails in deze periode, waarvan ${g} geen aanvraag`,
     ronde: (st, wanneer, n, vol) => `Laatste ophaalronde: ${wanneer}${n != null ? ` · ${n} nieuwe mail${n === 1 ? '' : 's'}` : ''} · ${st} · volgende: ${vol}`,
     rOk: 'op schema', rAchter: 'ronde gemist, wordt ingehaald', rFout: 'laatste poging mislukt', rBezig: 'bezig met ophalen…', rOm: 'om', vandaag: 'vandaag', morgen: 'morgen',
-    popFilter: (k) => `Het dashboard toont nu alleen aanvragen die <b>${k}</b> noemen. Klik nogmaals op de term (of op ×) om het filter weg te halen.`, popGeen: 'Voor deze term is nog geen uitleg vastgelegd.', popSluit: 'Sluiten', popBuiten: 'buiten het ICU-portfolio', popIcu: 'ICU-dienst',
+    popFilter: (k) => `Klik op de gekleurde balk naast <b>${k}</b> om het dashboard op deze term te filteren.`, popGeen: 'Voor deze term is nog geen uitleg vastgelegd.', popSluit: 'Sluiten', popBuiten: 'buiten het ICU-portfolio', popIcu: 'ICU-dienst',
     nooit: 'nog nooit', fout: (t, m) => `Ophalen mislukt (${t}): ${m}`, serverWeg: 'Salesradar-server reageert niet.',
     loginFout: 'Inloggen mislukt:', opnieuw: 'Opnieuw',
     login: (url, code, tot) => `<b>Log één keer in bij Microsoft</b> met een account dat de Sales-mailbox mag lezen.<br>Ga naar <a href="${url}" target="_blank" rel="noopener">${url}</a> en vul deze code in: <span class="code">${code}</span> <span class="sub">(geldig tot ${tot})</span>`,
     nietVerbonden: box => `<b>Nog niet verbonden met ${box}.</b>`, inloggen: 'Inloggen bij Microsoft', loginStartFout: 'Inloggen starten mislukt.',
     about: (tijd, box) => `<h2>Hoe deelt Salesradar de mails in?</h2>
-  <p>Salesradar leest elke dag om <b>${tijd}</b> de nieuwe mails van <b>${box}</b> via Microsoft Graph en deelt ze in met vaste woordenlijsten (geen AI): voorspelbaar en controleerbaar. Klik op een balk of dienstnaam om alles daarop te filteren; klik nog eens om het filter weg te halen. Een filter werkt op <b>alle</b> kaarten tegelijk: klik je bijvoorbeeld op "OpenShift", dan tonen ook de ICU-diensten, klanten en functies alleen nog de aanvragen die OpenShift vragen. Standaard staat <b>Alleen ICU-diensten</b> aan; de tegel "Past bij ICU-diensten" en de kaart "Kennis buiten het ICU-portfolio" rekenen altijd over alle aanvragen. Met <b>⟲ Alles resetten</b> ga je terug naar de beginstand (alleen ICU-diensten, 6 maanden, dubbele 1× tellen).</p>
+  <p>Salesradar leest elke dag om <b>${tijd}</b> de nieuwe mails van <b>${box}</b> via Microsoft Graph en deelt ze in met vaste woordenlijsten (geen AI): voorspelbaar en controleerbaar. Klik op een gekleurde balk of dienstnaam om alles daarop te filteren; klik nog eens om het filter weg te halen. Ga met de muis over de naam van een kennisterm (of tik erop) voor uitleg over wat het is en doet. Een filter werkt op <b>alle</b> kaarten tegelijk: klik je bijvoorbeeld op "OpenShift", dan tonen ook de ICU-diensten, klanten en functies alleen nog de aanvragen die OpenShift vragen. Standaard staat <b>Alleen ICU-diensten</b> aan; de tegel "Past bij ICU-diensten" en de kaart "Kennis buiten het ICU-portfolio" rekenen altijd over alle aanvragen. Met <b>⟲ Alles resetten</b> ga je terug naar de beginstand (alleen ICU-diensten, 6 maanden, dubbele 1× tellen).</p>
   <table>
     <tr><th>Onderdeel</th><th>Hoe bepaald</th></tr>
     <tr><td>Aanvraag</td><td>Minstens 3 aanvraagkenmerken (aanvraag, opdracht, startdatum, uurtarief, uren per week, cv…), of 2 plus een herkende functie, of 1 als de afzender een bekende bemiddelaar is. Antwoorden (RE:), automatische berichten, nieuwsbrieven en eigen uitgaande mails tellen niet; doorgestuurde mails (FW:) van collega's wel. Verzamelmails (bijv. Magnit) worden per aanvraag opgesplitst.</td></tr>
@@ -283,7 +284,7 @@ const L = {
   en: {
     loc: 'en-GB', p28: '4 weeks', p90: '3 months', p182: '6 months', p365: '12 months',
     reset: '⟲ Reset all', resetTip: 'Back to the starting view: ICU services only, no other filters, period 6 months, duplicates counted once',
-    hintUit: 'Tip: click a bar, service name or skill to filter the whole dashboard on it. All cards then count only requests with that value.',
+    hintUit: 'Tip: click a coloured bar or service name to filter the whole dashboard on it; all cards then count only requests with that value. Hover over the name of a skill (or tap it) for an explanation.',
     hintAan: (f, n) => `<b>Filter active:</b> all cards now show only the ${n} requests with ${f}. The other numbers change too; "Mainframe & Linux", for example, then counts only what those requests also ask for. Click the same bar again, the × on the filter or <b>⟲ Reset all</b> to go back.`,
     en: ' and ',
     hintIcu: '<b>Default: only requests matching ICU services.</b> Click "ICU services only" to see all requests.',
@@ -327,13 +328,13 @@ const L = {
     meta: (box, op, bezig, vol, n, g) => `${box}${op ? '' : ' · never fetched'} · ${n} mails in this period, ${g} of which no request`,
     ronde: (st, wanneer, n, vol) => `Last fetch: ${wanneer}${n != null ? ` · ${n} new mail${n === 1 ? '' : 's'}` : ''} · ${st} · next: ${vol}`,
     rOk: 'on schedule', rAchter: 'round missed, catching up', rFout: 'last attempt failed', rBezig: 'fetching…', rOm: 'at', vandaag: 'today', morgen: 'tomorrow',
-    popFilter: (k) => `The dashboard now shows only requests mentioning <b>${k}</b>. Click the term again (or ×) to remove the filter.`, popGeen: 'No explanation recorded for this term yet.', popSluit: 'Close', popBuiten: 'outside the ICU portfolio', popIcu: 'ICU service',
+    popFilter: (k) => `Click the coloured bar next to <b>${k}</b> to filter the dashboard on this skill.`, popGeen: 'No explanation recorded for this term yet.', popSluit: 'Close', popBuiten: 'outside the ICU portfolio', popIcu: 'ICU service',
     nooit: 'never', fout: (t, m) => `Fetch failed (${t}): ${m}`, serverWeg: 'Salesradar server is not responding.',
     loginFout: 'Sign-in failed:', opnieuw: 'Try again',
     login: (url, code, tot) => `<b>Sign in to Microsoft once</b> with an account that may read the Sales mailbox.<br>Go to <a href="${url}" target="_blank" rel="noopener">${url}</a> and enter this code: <span class="code">${code}</span> <span class="sub">(valid until ${tot})</span>`,
     nietVerbonden: box => `<b>Not connected to ${box} yet.</b>`, inloggen: 'Sign in to Microsoft', loginStartFout: 'Could not start sign-in.',
     about: (tijd, box) => `<h2>How does Salesradar classify the mails?</h2>
-  <p>Every day at <b>${tijd}</b> Salesradar reads the new mails of <b>${box}</b> via Microsoft Graph and classifies them with fixed word lists (no AI): predictable and verifiable. Click a bar or service name to filter everything on it; click again to remove the filter. A filter applies to <b>all</b> cards at once: click "OpenShift", for example, and the ICU services, clients and roles also show only requests asking for OpenShift. <b>ICU services only</b> is on by default; the "Matches ICU services" tile and the "Skills outside the ICU portfolio" card always count all requests. <b>⟲ Reset all</b> returns to the starting view (ICU services only, 6 months, duplicates counted once).</p>
+  <p>Every day at <b>${tijd}</b> Salesradar reads the new mails of <b>${box}</b> via Microsoft Graph and classifies them with fixed word lists (no AI): predictable and verifiable. Click a coloured bar or service name to filter everything on it; click again to remove the filter. Hover over the name of a skill (or tap it) for an explanation of what it is and does. A filter applies to <b>all</b> cards at once: click "OpenShift", for example, and the ICU services, clients and roles also show only requests asking for OpenShift. <b>ICU services only</b> is on by default; the "Matches ICU services" tile and the "Skills outside the ICU portfolio" card always count all requests. <b>⟲ Reset all</b> returns to the starting view (ICU services only, 6 months, duplicates counted once).</p>
   <table>
     <tr><th>Item</th><th>How it is determined</th></tr>
     <tr><td>Request</td><td>At least 3 request markers (request, assignment, start date, hourly rate, hours per week, CV…), or 2 plus a recognised role, or 1 if the sender is a known agency. Replies (RE:), automatic messages, newsletters and own outgoing mails do not count; forwarded mails (FW:) from colleagues do. Digest mails (e.g. Magnit) are split per request.</td></tr>
@@ -451,7 +452,7 @@ function trendKaart(nu, vorig, heeftVorig) {
   const maxD = Math.max(1, ...[...op, ...af].map(x => Math.abs(x[1] - x[2])));
   const rij = ([k, n, v]) => { const diff = n - v, w = Math.abs(diff) / maxD * 100, icu = ICU.includes(gebiedVan[k]);
     return `<span data-dim="skill" data-val="${esc(k)}" style="cursor:pointer"><i class="swl" style="background:${kleurDienst(gebiedVan[k])}"></i>${esc(k)}${icu ? '' : ` <span class="sub">(${t('buitenPf')})</span>`}</span>
-      <span class="divbar" aria-hidden="true"><span>${diff < 0 ? `<i style="width:${w}%"></i>` : ''}</span><span>${diff > 0 ? `<i style="width:${w}%"></i>` : ''}</span></span>
+      <span class="divbar" data-dim="skill" data-val="${esc(k)}" style="cursor:pointer" aria-hidden="true"><span>${diff < 0 ? `<i style="width:${w}%"></i>` : ''}</span><span>${diff > 0 ? `<i style="width:${w}%"></i>` : ''}</span></span>
       <span>${v} → ${n}</span><span>${v ? pijl(Math.round((n / v - 1) * 100)) : `<span class="up">▲ ${t('nieuw')}</span>`}</span>`; };
   $('c-trend').innerHTML = (op.length || af.length)
     ? `<div class="trend">${[...op, ...af].map(rij).join('')}</div><div class="ref"><span>${t('trendUitleg', periodeNaam())} ${t('kleurUitleg')}</span></div>`
@@ -602,7 +603,7 @@ function vasteTeksten() {
 // ───────── uitleg-popup bij een kennisterm ─────────
 let pop = null, popK = null, popRect = null;
 function sluitUitleg() { if (pop) { pop.remove(); pop = null; } }
-function toonUitleg(k, rect) {
+function toonUitleg(k, rect, focus = true) {
   sluitUitleg(); popK = k; popRect = rect;
   const u = (window.UITLEG || {})[k];
   const s = data && data.aanvragen.flatMap(r => r.skills).find(x => x.naam === k);
@@ -618,12 +619,31 @@ function toonUitleg(k, rect) {
   let y = rect.bottom + 6;
   if (y + h > window.innerHeight - 8 && rect.top - h - 6 > 8) y = rect.top - h - 6;
   pop.style.left = `${x + sx}px`; pop.style.top = `${y + sy}px`;
-  pop.querySelector('.x').focus({ preventScroll: true });
+  if (focus) pop.querySelector('.x').focus({ preventScroll: true });
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pop) { sluitUitleg(); } });
+// Muis boven de naam van een kennisterm: uitleg tonen (alleen op apparaten met een muis); klikken zet hem vast.
+let hoverT = null, wegT = null, popVast = false;
+const naamVanTerm = (el) => el && el.closest && el.closest('.row[data-dim="skill"] .lab, span[data-dim="skill"]:not(.divbar)');
+const kanHover = () => window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+document.addEventListener('mouseover', (e) => {
+  if (!kanHover()) return;
+  const l = naamVanTerm(e.target);
+  if (l) {
+    clearTimeout(wegT); clearTimeout(hoverT);
+    const r = l.closest('[data-dim]');
+    hoverT = setTimeout(() => { if (!(pop && popK === r.dataset.val)) { popVast = false; toonUitleg(r.dataset.val, l.getBoundingClientRect(), false); } }, 300);
+  } else if (e.target.closest && e.target.closest('.pop')) clearTimeout(wegT);
+});
+document.addEventListener('mouseout', (e) => {
+  if (!kanHover()) return;
+  if (naamVanTerm(e.target) || (e.target.closest && e.target.closest('.pop'))) {
+    clearTimeout(hoverT);
+    if (pop && !popVast) { clearTimeout(wegT); wegT = setTimeout(sluitUitleg, 300); }
+  }
+});
 
 function teken() {
-  if (!filters.skill) sluitUitleg();
   if (!data) return;
   const grens = new Date(Date.now() - dagen * 864e5).toISOString(), grensV = new Date(Date.now() - 2 * dagen * 864e5).toISOString();
   const basis = data.aanvragen.filter(r => !enkel || !r.dubbel);
@@ -708,16 +728,17 @@ async function laad() {
 document.addEventListener('click', async (e) => {
   const w = e.target.closest('[data-weg]');
   if (w) { if (w.dataset.weg === '*') for (const k of Object.keys(filters)) delete filters[k]; else delete filters[w.dataset.weg]; return teken(); }
-  if (e.target.closest('[data-popweg]')) { delete filters.skill; sluitUitleg(); return teken(); }
+  if (e.target.closest('[data-popweg]')) return sluitUitleg();
   if (pop && e.target.closest('.pop')) return;
   const r = e.target.closest('[data-dim]');
   if (r && r.dataset.dim === 'skill') {
-    const vakken = [r, ...r.children].map(x => x.getBoundingClientRect()).filter(b => b.width > 0 && b.height > 0);
+    const vakken = [r.querySelector('.lab') || r, ...r.children].map(x => x.getBoundingClientRect()).filter(b => b.width > 0 && b.height > 0);
     const rect = vakken.length ? { left: Math.min(...vakken.map(b => b.left)), top: Math.min(...vakken.map(b => b.top)), bottom: Math.max(...vakken.map(b => b.bottom)) }
       : { left: e.clientX, top: e.clientY, bottom: e.clientY }, k = r.dataset.val;
-    zet('skill', k);
-    if (filters.skill === k) toonUitleg(k, rect); else sluitUitleg();
-    return;
+    if (e.target.closest('.track, .seg, .divbar, .val')) { sluitUitleg(); return zet('skill', k); }   // balk: filteren
+    clearTimeout(hoverT); clearTimeout(wegT);
+    if (pop && popK === k && popVast) { popVast = false; return sluitUitleg(); }                    // naam: uitleg vast / los
+    popVast = true; return toonUitleg(k, rect);
   }
   if (pop && !e.target.closest('[data-taal]')) sluitUitleg();
   if (r) return zet(r.dataset.dim, r.dataset.val);
