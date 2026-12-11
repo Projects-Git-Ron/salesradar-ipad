@@ -1,0 +1,709 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Salesradar">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Salesradar</title>
+<link rel="icon" href="logo.svg">
+<style>
+  :root {
+    --plane:#f9f9f7; --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781;
+    --grid:#e1e0d9; --axis:#c3c2b7; --ring:rgba(11,11,11,.10); --series:#2a78d6; --series-soft:#2a78d61f;
+    --other:#a3a29b;                                    /* kennis buiten het ICU-portfolio */
+    --p1:#1c5cab; --p2:#5b9be6; --p3:#b9d4f5;          /* profiel: specialistisch → generiek (één tint) */
+    --p1t:#fff; --p2t:#0b0b0b; --p3t:#0b0b0b;        /* tekst op die vlakken */
+    --bad:#d03b3b;
+    /* ICU-diensten: vaste categorische kleuren (gevalideerd op kleurenblindheid; volgorde niet wijzigen) */
+    --c1:#257de0; --c2:#f47230; --c3:#00b894; --c4:#f2a600; --c5:#ee7fac; --c6:#008a17; --c7:#6a4ce2; --c8:#ec4647; --c9:#4b5563;
+    --up:#006c10; --dn:#c62f30; --up-bg:#0aac231f; --dn-bg:#dc3c3d1f;   /* stijging / daling (altijd met ▲▼) */
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --plane:#0d0d0d; --surface:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --muted:#898781;
+            --grid:#2c2c2a; --axis:#383835; --ring:rgba(255,255,255,.10); --series:#3987e5; --series-soft:#3987e526;
+            --other:#6b6a65; --c1:#338ced; --c2:#e76624; --c3:#00a888; --c4:#d28e05; --c5:#e24d8b; --c6:#0aac23; --c7:#9887ef; --c8:#eb6263; --c9:#9ca3af; --up:#3dc256; --dn:#f07a7b; --up-bg:#0aac2333; --dn-bg:#eb626333; --p1:#a9cbf5; --p2:#4f93e6; --p3:#2a5d9e; --p1t:#0b0b0b; --p2t:#0b0b0b; --p3t:#fff; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--plane); color:var(--ink);
+         font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; padding:28px clamp(14px,3vw,40px) 40px; }
+  a { color:var(--series); }
+  header { display:flex; flex-wrap:wrap; gap:16px 28px; align-items:center; justify-content:space-between; margin-bottom:18px; }
+  h1 { margin:0; font-size:30px; letter-spacing:-.02em; }
+  h2 { font-size:18px; margin:0 0 8px; }
+  .sub { color:var(--ink2); font-size:13px; }
+  .controls { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .controls button, .btn { font:inherit; font-size:13px; background:var(--surface); color:var(--ink2); border:1px solid var(--ring);
+                     border-radius:8px; padding:6px 12px; cursor:pointer; text-decoration:none; }
+  .controls button.on { color:var(--ink); border-color:var(--ink2); font-weight:600; }
+  .controls .sep { width:1px; height:22px; background:var(--grid); margin:0 4px; }
+  .taal { display:inline-flex; border:1px solid var(--ring); border-radius:8px; overflow:hidden; }
+  .taal button { border:0 !important; border-radius:0 !important; padding:6px 10px !important; }
+  .strip { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; margin-bottom:16px; }
+  @media (max-width:1200px) { .strip { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+  @media (max-width:640px)  { .strip { grid-template-columns:1fr 1fr; } }
+  .tile { background:var(--surface); border:1px solid var(--ring); border-radius:14px; padding:12px 16px; min-width:0; }
+  .tl { font-size:13px; color:var(--ink2); font-weight:600; }
+  .big { font-size:34px; font-weight:650; letter-spacing:-.03em; line-height:1.1; margin-top:2px; font-variant-numeric:tabular-nums;
+         white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .big.txt { font-size:22px; line-height:1.5; }
+  .delta { font-size:12px; color:var(--ink2); font-variant-numeric:tabular-nums; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr)); gap:16px; }
+  .card { background:var(--surface); border:1px solid var(--ring); border-radius:16px; padding:18px 20px 14px; position:relative; min-width:0; }
+  .card.wide { grid-column:1/-1; }
+  .top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:4px 12px; margin-bottom:10px; }
+  .name { font-size:14px; color:var(--ink2); font-weight:600; }
+  .ref { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12px; color:var(--ink2); margin-top:10px; padding-top:10px; border-top:1px solid var(--grid); }
+  .legend { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12px; color:var(--ink2); margin-bottom:8px; }
+  .legend span { display:inline-flex; align-items:center; gap:6px; }
+  .sw { width:10px; height:10px; border-radius:3px; display:inline-block; }
+  .bars { display:grid; grid-template-columns:minmax(90px,max-content) 1fr 3.2em; gap:3px 10px; align-items:center; font-size:13px; }
+  .bars .row { display:contents; cursor:pointer; }
+  .bars .lab { color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px; }
+  .bars .lab small { color:var(--muted); margin-left:4px; }
+  .bars .track { height:18px; display:flex; gap:2px; }
+  .bars .seg { height:100%; min-width:2px; border-radius:0 4px 4px 0; }
+  .bars .val { text-align:right; color:var(--ink2); font-variant-numeric:tabular-nums; }
+  .bars .row:hover .lab, .bars .row.sel .lab { font-weight:650; }
+  .more { font-size:12px; color:var(--muted); margin-top:6px; }
+  .diensten { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr)); gap:10px 22px; }
+  .dienst { border-top:1px solid var(--grid); padding-top:10px; min-width:0; }
+  .dienst h3 { margin:0 0 6px; font-size:14px; display:flex; justify-content:space-between; gap:8px; cursor:pointer; }
+  .dienst h3 span { color:var(--ink2); font-weight:500; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .dienst.leeg { opacity:.5; }
+  .dienst .bars { grid-template-columns:minmax(70px,max-content) 1fr 2.4em; font-size:12px; }
+  .dienst .bars .track { height:12px; }
+  .trend { display:grid; grid-template-columns:1fr auto auto auto; align-items:center; gap:3px 14px; font-size:13px; font-variant-numeric:tabular-nums; }
+  .markt { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:8px 32px; }
+  .mt { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
+  .mt th { text-align:right; font-weight:600; color:var(--ink2); padding:4px 0 4px 12px; border-bottom:1px solid var(--grid); white-space:nowrap; }
+  .mt th:first-child, .mt td:first-child { text-align:left; padding-left:0; }
+  .mt td { text-align:right; padding:4px 0 4px 12px; border-bottom:1px solid var(--grid); white-space:nowrap; }
+  .mt td:first-child { white-space:normal; }
+  .mt .op { color:var(--ink); font-weight:600; } .mt .af { color:var(--ink2); }
+  .up { color:var(--up); font-weight:600; } .dn { color:var(--dn); font-weight:600; } .gelijk { color:var(--muted); }
+  .pill-up, .pill-dn { display:inline-block; padding:0 6px; border-radius:6px; font-weight:600; }
+  .pill-up { background:var(--up-bg); color:var(--up); } .pill-dn { background:var(--dn-bg); color:var(--dn); }
+  .spark { display:block; width:100%; height:28px; margin-top:4px; overflow:visible; }
+  .meter { display:flex; gap:2px; height:8px; margin-top:6px; }
+  .meter div { height:100%; } .meter div:first-child { border-radius:4px 0 0 4px; } .meter div:last-child { border-radius:0 4px 4px 0; }
+  .swl { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:baseline; }
+  .mini { display:inline-block; height:8px; border-radius:0 3px 3px 0; vertical-align:middle; margin-right:6px; }
+  .divbar { display:inline-flex; width:70px; height:8px; vertical-align:middle; }
+  .divbar span { display:block; width:50%; height:100%; position:relative; }
+  .divbar i { position:absolute; top:0; height:100%; }
+  .divbar span:first-child i { right:0; border-radius:3px 0 0 3px; background:var(--dn); }
+  .divbar span:last-child i { left:0; border-radius:0 3px 3px 0; background:var(--up); }
+  .divbar span:first-child { border-right:1px solid var(--axis); }
+  .stack { display:flex; gap:2px; height:28px; margin:6px 0 4px; }
+  .stack div { height:100%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:600; color:#fff; cursor:pointer; min-width:2px; }
+  .stack div:first-child { border-radius:4px 0 0 4px; } .stack div:last-child { border-radius:0 4px 4px 0; }
+  .kv { display:grid; grid-template-columns:1fr auto; gap:2px 12px; font-size:13px; margin-top:10px; font-variant-numeric:tabular-nums; }
+  .kv span:nth-child(even) { text-align:right; color:var(--ink2); }
+  .chart svg { width:100%; height:200px; display:block; overflow:visible; }
+  .chart text { font-size:11px; fill:var(--muted); font-variant-numeric:tabular-nums; }
+  .tip { position:fixed; pointer-events:none; background:var(--ink); color:var(--surface); font-size:12px; padding:6px 9px; border-radius:8px;
+         white-space:nowrap; transform:translate(-50%,calc(-100% - 10px)); display:none; z-index:10; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:-4px 0 14px; }
+  .chip { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; padding:3px 6px 3px 10px; border-radius:999px;
+          border:1px solid var(--ink2); background:var(--surface); }
+  .hint { font-size:13px; color:var(--ink2); margin:-6px 0 14px; }
+  .hint.actief { background:var(--series-soft); border:1px solid var(--series); border-radius:10px; padding:8px 12px; color:var(--ink); }
+  #reset.aan { color:var(--ink); border-color:var(--series); font-weight:600; }
+  .chip button { border:0; background:none; color:var(--ink2); cursor:pointer; font-size:14px; padding:0 4px; }
+  .tag { display:inline-block; font-size:11px; padding:1px 6px; border-radius:6px; background:var(--series-soft); color:var(--ink); margin:1px 2px 1px 0; border:1px solid transparent; }
+  .tag.buiten { background:transparent; border-color:var(--grid); }
+  .ronde { display:inline-flex; align-items:center; gap:7px; margin-top:6px; padding:3px 10px; border-radius:999px; font-size:13px; font-weight:600; color:var(--ink); background:var(--up-bg); }
+  .ronde::before { content:''; width:8px; height:8px; border-radius:50%; background:var(--up); }
+  .ronde.achter { background:#f2a60026; } .ronde.achter::before { background:var(--c4); }
+  .ronde.fout { background:var(--dn-bg); } .ronde.fout::before { background:var(--dn); }
+  .ronde.bezig::before { background:var(--series); }
+  .ronde:empty { display:none; }
+  .banner { background:var(--surface); border:1px solid var(--ring); border-radius:12px; padding:12px 16px; margin-bottom:16px; display:none; }
+  .banner.err { background:#d03b3b18; border-color:var(--bad); }
+  .banner.login { border-color:var(--series); }
+  .code { font:700 22px ui-monospace,Menlo,monospace; letter-spacing:.12em; }
+  table.list { width:100%; border-collapse:collapse; font-size:13px; }
+  table.list th { text-align:left; font-weight:600; color:var(--ink2); border-bottom:1px solid var(--grid); padding:6px 8px 6px 0; position:sticky; top:0; background:var(--surface); }
+  table.list td { border-bottom:1px solid var(--grid); padding:6px 8px 6px 0; vertical-align:top; }
+  table.list td.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .scroll { max-height:520px; overflow:auto; }
+  .about { margin-top:28px; color:var(--ink2); font-size:14px; max-width:980px; }
+  .about table { border-collapse:collapse; font-size:13px; margin:8px 0; }
+  .about td, .about th { padding:4px 14px 4px 0; text-align:left; border-bottom:1px solid var(--grid); vertical-align:top; }
+  .empty { color:var(--muted); font-size:13px; padding:8px 0; }
+  .dubbel { color:var(--muted); }
+  @media (forced-colors: active) { .seg, .stack div, .sw { forced-color-adjust:none; border:1px solid CanvasText; } }
+</style>
+</head>
+<body>
+<header>
+  <div style="display:flex;align-items:center;gap:14px">
+    <img src="logo.svg" alt="" width="52" height="52" style="margin:-6px">
+    <div><h1>Salesradar</h1><div class="sub" id="meta">…</div><div class="ronde" id="ronde" aria-live="polite"></div></div>
+  </div>
+  <div class="controls">
+    <button data-d="28" data-t="p28"></button><button data-d="90" data-t="p90"></button><button data-d="182" data-t="p182"></button><button data-d="365" data-t="p365"></button>
+    <span class="sep"></span>
+    <button id="icuonly" data-t="icuOnly" data-tt="icuOnlyTip"></button>
+    <button id="dub" class="on" data-t="dubbel" data-tt="dubbelTip"></button>
+    <a class="btn" id="csv" href="/api/export.csv?dagen=182" data-t="csv" data-tt="csvTip"></a>
+    <button id="refresh" data-tt="refreshTip" aria-label="↻">↻</button>
+    <button id="reset" data-t="reset" data-tt="resetTip"></button>
+    <span class="taal" role="group" aria-label="Taal / Language"><button data-taal="nl">NL</button><button data-taal="en">EN</button></span>
+  </div>
+</header>
+
+<div class="banner login" id="login"></div>
+<div class="banner err" id="err"></div>
+
+<section class="strip" id="strip"></section>
+<div class="chips" id="chips"></div>
+<div class="hint" id="hint"></div>
+
+<div class="grid">
+  <div class="card wide"><div class="top"><span class="name" data-t="kIcu"></span><span class="sub" id="s-icu"></span></div>
+    <div class="diensten" id="c-icu"></div></div>
+  <div class="card wide"><div class="top"><span class="name" data-t="kMarkt"></span><span class="sub" id="s-markt"></span></div>
+    <div class="markt" id="c-markt"></div></div>
+  <div class="card"><div class="top"><span class="name" data-t="kSkill"></span><span class="sub" data-t="kSkillSub"></span></div>
+    <div class="legend" id="leg-skill"></div>
+    <div class="bars" id="c-skill"></div><div class="more" id="m-skill"></div></div>
+  <div class="card"><div class="top"><span class="name" data-t="kTrend"></span><span class="sub" data-t="kTrendSub"></span></div>
+    <div id="c-trend"></div></div>
+  <div class="card"><div class="top"><span class="name" data-t="kProfiel"></span><span class="sub" data-t="kProfielSub"></span></div>
+    <div id="c-profiel"></div></div>
+  <div class="card"><div class="top"><span class="name" data-t="kBuiten"></span><span class="sub" data-t="kBuitenSub"></span></div>
+    <div class="bars" id="c-buiten"></div><div class="more" id="m-buiten"></div></div>
+  <div class="card"><div class="top"><span class="name" data-t="kKlant"></span><span class="sub" data-t="kKlantSub"></span></div>
+    <div class="bars" id="c-klant"></div><div class="more" id="m-klant"></div></div>
+  <div class="card"><div class="top"><span class="name" data-t="kFunctie"></span><span class="sub" data-t="kFunctieSub"></span></div>
+    <div class="bars" id="c-functie"></div><div class="more" id="m-functie"></div></div>
+  <div class="card"><div class="top"><span class="name" data-t="kWeek"></span><span class="sub" id="s-week"></span></div>
+    <div class="chart" id="c-week"></div></div>
+  <div class="card"><div class="top"><span class="name" data-t="kKanaal"></span><span class="sub" data-t="kKanaalSub"></span></div>
+    <div class="bars" id="c-kanaal"></div><div class="more" id="m-kanaal"></div></div>
+  <div class="card"><div class="top"><span class="name" data-t="kUren"></span><span class="sub" data-t="kUrenSub"></span></div>
+    <div id="c-uren"></div></div>
+  <div class="card wide"><div class="top"><span class="name" data-t="kLijst"></span><span class="sub" id="s-list"></span></div>
+    <div class="scroll"><table class="list" id="c-list"></table></div></div>
+</div>
+
+<section class="about" id="about"></section>
+<div class="tip" id="tip"></div>
+
+<script src="msal-browser.min.js"></script>
+<script src="salesradar.js?v=1.3.0"></script>
+<script src="ipad.js?v=1.3.0"></script>
+<script>
+'use strict';
+// ───────────────────────── vertalingen (standaard Nederlands) ─────────────────────────
+const L = {
+  nl: {
+    loc: 'nl-NL', p28: '4 weken', p90: '3 maanden', p182: '6 maanden', p365: '12 maanden',
+    reset: '⟲ Alles resetten', resetTip: 'Zet alles terug naar de beginstand: alleen ICU-diensten, geen andere filters, periode 6 maanden, dubbele aanvragen 1× tellen',
+    hintUit: 'Tip: klik op een balk, dienstnaam of kennis om het hele dashboard daarop te filteren. Alle kaarten tellen dan alleen nog aanvragen met die waarde.',
+    hintAan: (f, n) => `<b>Filter actief:</b> alle kaarten tonen nu alleen de ${n} aanvragen met ${f}. Daardoor veranderen ook de andere getallen; bij "Mainframe & Linux" telt bijvoorbeeld alleen nog wat die aanvragen ook vragen. Klik nog eens op dezelfde balk, op × bij het filter of op <b>⟲ Alles resetten</b> om terug te gaan.`,
+    en: ' én ',
+    hintIcu: '<b>Standaard: alleen aanvragen die bij ICU-diensten passen.</b> Klik op "Alleen ICU-diensten" om alle aanvragen te zien.',
+    hintAlles: '<b>Alle aanvragen</b>, ook buiten het ICU-portfolio.',
+    icuOnly: 'Alleen ICU-diensten', icuOnlyTip: 'Alleen aanvragen die passen bij de diensten van ICU IT',
+    dubbel: 'Dubbele 1× tellen', dubbelTip: 'Dezelfde aanvraag (zelfde klant, functie en kennis binnen 14 dagen) via meerdere bemiddelaars één keer tellen',
+    csv: '⤓ CSV', csvTip: 'Alle aanvragen van deze periode als CSV (Excel)', refreshTip: 'Nu nieuwe mails ophalen',
+    kIcu: 'Gevraagde kennis per ICU-dienst (top 6 per dienst)', kMarkt: 'Marktbewegingen in de inhuur',
+    marktSub: p => `afgelopen ${p} vergeleken met de ${p} daarvoor · binnen de huidige selectie`, marktSubLeeg: p => `afgelopen ${p} · vergelijking volgt zodra de vorige periode compleet is`,
+    mInd: 'Indicator', mVorig: 'vorige', mNu: 'nu', mVerschil: 'verschil', mDienst: 'ICU-dienst', mAanvr: 'aanvragen', mTarief: 'mediaan tarief',
+    iWeek: 'Unieke aanvragen per week', iTarief: 'Mediaan maximumtarief (€/uur)', iZzp: 'ZZP uitgesloten (van aanvragen die het noemen)', iLooptijd: 'Mediaan looptijd (maanden)',
+    iPubliek: 'Publieke sector (van bekende klanten)', iSpec: 'Specialistisch profiel', iIcu: 'Past bij ICU-diensten (van alle aanvragen)', iBem: 'Via bemiddelaar',
+    iBemN: 'Actieve bemiddelaars', iNieuwBem: 'Nieuwe bemiddelaars (niet in vorige periode)', iUren: 'Mediaan uren per week',
+    nZzp: n => `${n} noemen het`, dubWeg: n => `${n} dubbele mails samengevoegd`, legWeek: ['past bij ICU', 'buiten portfolio'],
+    viaKanalen: k => `ook via ${k}`, icuDeel: 'van de aanvragen', kleurUitleg: 'Groen ▲ = stijging, rood ▼ = daling t.o.v. de vorige periode.', kSkill: 'Top 25 gevraagde harde kennis', kSkillSub: 'aantal aanvragen waarin de technologie of het product genoemd wordt',
+    legIcu: 'ICU-dienst', legBuiten: 'buiten portfolio', kTrend: 'Stijgers en dalers in gevraagde kennis', kTrendSub: 'aantal aanvragen: vorige periode → deze periode',
+    kProfiel: 'Specialistisch of generiek gevraagd', kProfielSub: 'aandeel aanvragen met en zonder harde kennis', kBuiten: 'Vraag buiten het ICU-portfolio',
+    kBuitenSub: 'aantal aanvragen per gebied waar ICU geen dienst voor heeft · altijd over alle aanvragen', kKlant: 'Eindklanten met de meeste aanvragen', kKlantSub: 'top 15 · aantal unieke aanvragen per klant',
+    kFunctie: 'Gevraagde functies', kFunctieSub: 'aantal aanvragen per rol', kWeek: 'Aanvragen per week', kKanaal: 'Kanalen: via wie de aanvragen binnenkomen', kKanaalSub: 'aantal aanvragen per bemiddelaar · via 2 bemiddelaars = bij allebei geteld',
+    kUren: 'Uren per week en maximumtarief', kUrenSub: 'mediaan · alleen aanvragen die het noemen', kLijst: 'Alle aanvragen in deze selectie',
+    tAanvragen: p => `Aanvragen · afgelopen ${p}`, scope: (u, icu) => `${u ? 'uniek' : 'alle mails'} · ${icu ? 'alleen ICU-diensten' : 'alle aanvragen'}`, tIcu: 'Aandeel dat bij ICU past', tIcuSub: 'van alle aanvragen', tDienst: 'Meest gevraagde ICU-dienst', tSkill: 'Meest gevraagde ICU-kennis', tKlanten: 'Verschillende eindklanten',
+    tKlantenSub: 'met naam bekend · zonder vertrouwelijk/onbekend', geenVorig: 'nog geen vorige periode', tovVorig: p => `t.o.v. vorige ${p}`, pp: '%-punt',
+    nAanvr: n => `${n} aanvragen`, inAanvr: (n, p) => `in ${n} aanvragen (${p})`,
+    icuSub: (a, b, p) => `per dienst: aantal aanvragen · % van ${b} aanvragen in beeld · een aanvraag kan bij meer diensten horen`,
+    geen: 'Geen aanvragen in deze selectie.', geenKort: 'Geen aanvragen', filterOp: d => `Filter op ${d}`,
+    meer: (n, a) => `+ ${n} andere (${a} aanvragen)`,
+    trendLeeg: p => `Nog geen volledige vorige ${p} opgehaald om mee te vergelijken. Dit vult zich vanzelf.`,
+    trendUitleg: p => `Aantal aanvragen dat de kennis noemt: vorige ${p} → nu. Alleen kennis met minstens 3 vermeldingen.`,
+    trendGeen: 'Geen duidelijke verschuivingen.', nieuw: 'nieuw', buitenPf: 'buiten portfolio',
+    vraagtHard: 'vraagt om harde kennis', hardTermen: 'Harde-kennistermen genoemd', algTermen: 'Algemene termen genoemd',
+    verhouding: 'Verhouding hard : algemeen', gemHard: 'Gemiddeld harde kennis per aanvraag', topAlg: 'Meest gevraagd algemeen',
+    gemWeek: n => `gemiddeld ${n} unieke aanvragen per week`, week: 'Week', wk: 'wk', vanaf: 'vanaf',
+    medUren: 'Mediaan uren per week', medTarief: 'Mediaan maximumtarief', noemUren: (a, b) => `(${a} van ${b} noemen uren)`,
+    noemTarief: a => `(${a} noemen een tarief)`, tariefGebied: 'Mediaan tarief per ICU-dienst',
+    tariefUitleg: 'Tarieven zijn wat de aanvraag als (maximum)tarief noemt, niet wat er is geboden.',
+    inSel: (n, meer) => `${n} aanvragen · nieuwste eerst${meer ? ' (300 getoond)' : ''} · klik op het onderwerp om de mail in Outlook te openen`,
+    kol: ['Datum', 'Onderwerp', 'Eindklant', 'Functie', 'ICU-dienst', 'Harde kennis', 'Uren', 'Tarief', 'Kanaal'],
+    geenOnd: '(geen onderwerp)', dub: 'dubbel', uitDomein: 'Afgeleid uit afzenderdomein',
+    dim: { gebied: 'Gebied', dienst: 'ICU-dienst', buiten: 'Gebied', icu: 'Portfolio', functie: 'Functie', klant: 'Klant', skill: 'Kennis', kanaal: 'Kanaal', profiel: 'Profiel' },
+    filtersWeg: 'Alle filters weg', filterWeg: 'Filter weghalen',
+    meta: (box, op, bezig, vol, n, g) => `${box}${op ? '' : ' · nog nooit opgehaald'} · ${n} mails in deze periode, waarvan ${g} geen aanvraag`,
+    ronde: (st, wanneer, n, vol) => `Laatste ophaalronde: ${wanneer}${n != null ? ` · ${n} nieuwe mail${n === 1 ? '' : 's'}` : ''} · ${st} · volgende: ${vol}`,
+    rOk: 'op schema', rAchter: 'ronde gemist, wordt ingehaald', rFout: 'laatste poging mislukt', rBezig: 'bezig met ophalen…', rOm: 'om', vandaag: 'vandaag', morgen: 'morgen',
+    nooit: 'nog nooit', fout: (t, m) => `Ophalen mislukt (${t}): ${m}`, serverWeg: 'Salesradar-server reageert niet.',
+    loginFout: 'Inloggen mislukt:', opnieuw: 'Opnieuw',
+    login: (url, code, tot) => `<b>Log één keer in bij Microsoft</b> met een account dat de Sales-mailbox mag lezen.<br>Ga naar <a href="${url}" target="_blank" rel="noopener">${url}</a> en vul deze code in: <span class="code">${code}</span> <span class="sub">(geldig tot ${tot})</span>`,
+    nietVerbonden: box => `<b>Nog niet verbonden met ${box}.</b>`, inloggen: 'Inloggen bij Microsoft', loginStartFout: 'Inloggen starten mislukt.',
+    about: (tijd, box) => `<h2>Hoe deelt Salesradar de mails in?</h2>
+  <p>Salesradar leest elke dag om <b>${tijd}</b> de nieuwe mails van <b>${box}</b> via Microsoft Graph en deelt ze in met vaste woordenlijsten (geen AI): voorspelbaar en controleerbaar. Klik op een balk of dienstnaam om alles daarop te filteren; klik nog eens om het filter weg te halen. Een filter werkt op <b>alle</b> kaarten tegelijk: klik je bijvoorbeeld op "OpenShift", dan tonen ook de ICU-diensten, klanten en functies alleen nog de aanvragen die OpenShift vragen. Standaard staat <b>Alleen ICU-diensten</b> aan; de tegel "Past bij ICU-diensten" en de kaart "Kennis buiten het ICU-portfolio" rekenen altijd over alle aanvragen. Met <b>⟲ Alles resetten</b> ga je terug naar de beginstand (alleen ICU-diensten, 6 maanden, dubbele 1× tellen).</p>
+  <table>
+    <tr><th>Onderdeel</th><th>Hoe bepaald</th></tr>
+    <tr><td>Aanvraag</td><td>Minstens 3 aanvraagkenmerken (aanvraag, opdracht, startdatum, uurtarief, uren per week, cv…), of 2 plus een herkende functie, of 1 als de afzender een bekende bemiddelaar is. Antwoorden (RE:), automatische berichten, nieuwsbrieven en eigen uitgaande mails tellen niet; doorgestuurde mails (FW:) van collega's wel. Verzamelmails (bijv. Magnit) worden per aanvraag opgesplitst.</td></tr>
+    <tr><td>Harde kennis</td><td>Genoemde technologie of product: OpenShift, Kubernetes, Db2, Oracle, COBOL, CICS, MQ, Kafka, Ansible, Azure, SAP…</td></tr>
+    <tr><td>ICU-dienst</td><td>Elke harde kennis hoort bij één gebied. Negen gebieden volgen de dienstlijnen van ICU IT: Mainframe &amp; Linux, Cloud computing, Containerplatforms, DevOps &amp; automatisering, Data management &amp; databases, Middleware/API's &amp; integratie, Enterprise IT solutions, Security, Service operations &amp; monitoring. De rest (ERP, netwerk, werkplek, informatiebeheer) telt als buiten het portfolio.</td></tr>
+    <tr><td>Algemene kennis</td><td>Methodes en vaardigheden: Agile, Scrum, ITIL, Prince2, communicatief, stakeholdermanagement…</td></tr>
+    <tr><td>Profiel</td><td><span class="sw" style="background:var(--p1)"></span> <b>Specialistisch</b>: 2 of meer harde-kennistermen · <span class="sw" style="background:var(--p2)"></span> <b>Gemengd</b>: precies 1 · <span class="sw" style="background:var(--p3)"></span> <b>Generiek</b>: geen.</td></tr>
+    <tr><td>Eindklant</td><td>1) een regel als "Klant:" of "Opdrachtgever:"; 2) een zin als "Voor onze opdrachtgever … zoeken wij"; 3) het onderwerp ("Belastingdienst 12425 | …"); 4) een bekende organisatie in de tekst; 5) het domein van een directe afzender. Noemt een bemiddelaar geen naam, dan "Vertrouwelijk" of "Onbekend".</td></tr>
+    <tr><td>Dubbel</td><td>Dezelfde opdracht komt vaak via meerdere bemiddelaars of als herinnering binnen. Binnen 21 dagen telt een mail als dubbel bij: <b>A</b> een gedeeld referentienummer (bijv. 2026-IBS-0418) plus dezelfde klant of functie; <b>B</b> een grotendeels gelijke opdrachttekst (bemiddelaars kopiëren de omschrijving van de klant); <b>C</b> dezelfde bekende klant, functie en vrijwel dezelfde functietitel; <b>D</b> hetzelfde onderwerp. Twee verschillende bekende klanten zijn nooit dubbel. De eerste mail blijft staan en krijgt de kanalen (+1, +2 in de lijst) en ontbrekende gegevens van de dubbele, zoals de klantnaam. Met "Dubbele 1× tellen" uit zie je alle mails.</td></tr>
+  </table>
+  <p><b>Controleren:</b> exporteer de CSV (⤓) en neem een steekproef van 10 aanvragen; open ze in Outlook via de link in de lijst. Iets verkeerd ingedeeld? Vul <code>taxonomie.json</code> aan (zie README); het dashboard rekent dan alle mails opnieuw in.</p>`,
+  },
+  en: {
+    loc: 'en-GB', p28: '4 weeks', p90: '3 months', p182: '6 months', p365: '12 months',
+    reset: '⟲ Reset all', resetTip: 'Back to the starting view: ICU services only, no other filters, period 6 months, duplicates counted once',
+    hintUit: 'Tip: click a bar, service name or skill to filter the whole dashboard on it. All cards then count only requests with that value.',
+    hintAan: (f, n) => `<b>Filter active:</b> all cards now show only the ${n} requests with ${f}. The other numbers change too; "Mainframe & Linux", for example, then counts only what those requests also ask for. Click the same bar again, the × on the filter or <b>⟲ Reset all</b> to go back.`,
+    en: ' and ',
+    hintIcu: '<b>Default: only requests matching ICU services.</b> Click "ICU services only" to see all requests.',
+    hintAlles: '<b>All requests</b>, including outside the ICU portfolio.',
+    icuOnly: 'ICU services only', icuOnlyTip: 'Only requests that match the services of ICU IT',
+    dubbel: 'Count duplicates once', dubbelTip: 'Count the same request (same client, role and skills within 14 days) via several agencies once',
+    csv: '⤓ CSV', csvTip: 'All requests in this period as CSV (Excel)', refreshTip: 'Fetch new mails now',
+    kIcu: 'Requested skills per ICU service (top 6 per service)', kMarkt: 'Contracting market movements',
+    marktSub: p => `last ${p} compared with the ${p} before · within the current selection`, marktSubLeeg: p => `last ${p} · comparison follows once the previous period is complete`,
+    mInd: 'Indicator', mVorig: 'previous', mNu: 'now', mVerschil: 'change', mDienst: 'ICU service', mAanvr: 'requests', mTarief: 'median rate',
+    iWeek: 'Unique requests per week', iTarief: 'Median maximum rate (€/hour)', iZzp: 'Freelancers excluded (of requests stating it)', iLooptijd: 'Median duration (months)',
+    iPubliek: 'Public sector (of known clients)', iSpec: 'Specialist profile', iIcu: 'Matches ICU services (of all requests)', iBem: 'Via agency',
+    iBemN: 'Active agencies', iNieuwBem: 'New agencies (not in previous period)', iUren: 'Median hours per week',
+    nZzp: n => `${n} state it`, dubWeg: n => `${n} duplicate mails merged`, legWeek: ['matches ICU', 'outside portfolio'],
+    viaKanalen: k => `also via ${k}`, icuDeel: 'of requests', kleurUitleg: 'Green ▲ = increase, red ▼ = decrease vs the previous period.', kSkill: 'Top 25 requested hard skills', kSkillSub: 'number of requests mentioning the technology or product',
+    legIcu: 'ICU service', legBuiten: 'outside portfolio', kTrend: 'Risers and fallers in requested skills', kTrendSub: 'number of requests: previous period → this period',
+    kProfiel: 'Specialist or generic demand', kProfielSub: 'share of requests with and without hard skills', kBuiten: 'Demand outside the ICU portfolio',
+    kBuitenSub: 'requests per area ICU has no service for · always over all requests', kKlant: 'End clients with the most requests', kKlantSub: 'top 15 · unique requests per client',
+    kFunctie: 'Requested roles', kFunctieSub: 'requests per role', kWeek: 'Requests per week', kKanaal: 'Channels: who the requests come from', kKanaalSub: 'requests per agency · via 2 agencies = counted for both',
+    kUren: 'Hours per week and maximum rate', kUrenSub: 'median · only requests that state it', kLijst: 'All requests in this selection',
+    tAanvragen: p => `Requests · last ${p}`, scope: (u, icu) => `${u ? 'unique' : 'all mails'} · ${icu ? 'ICU services only' : 'all requests'}`, tIcu: 'Share matching ICU', tIcuSub: 'of all requests', tDienst: 'Most requested ICU service', tSkill: 'Most requested ICU skill', tKlanten: 'Distinct end clients',
+    tKlantenSub: 'known by name · excluding confidential/unknown', geenVorig: 'no previous period yet', tovVorig: p => `vs previous ${p}`, pp: 'pp',
+    nAanvr: n => `${n} requests`, inAanvr: (n, p) => `in ${n} requests (${p})`,
+    icuSub: (a, b, p) => `per service: requests · % of ${b} requests shown · a request can match several services`,
+    geen: 'No requests in this selection.', geenKort: 'No requests', filterOp: d => `Filter on ${d}`,
+    meer: (n, a) => `+ ${n} more (${a} requests)`,
+    trendLeeg: p => `No complete previous ${p} fetched yet to compare with. This fills up automatically.`,
+    trendUitleg: p => `Requests mentioning the skill: previous ${p} → now. Only skills with at least 3 mentions.`,
+    trendGeen: 'No clear shifts.', nieuw: 'new', buitenPf: 'outside portfolio',
+    vraagtHard: 'ask for hard skills', hardTermen: 'Hard-skill terms mentioned', algTermen: 'Generic terms mentioned',
+    verhouding: 'Ratio hard : generic', gemHard: 'Average hard skills per request', topAlg: 'Most requested generic',
+    gemWeek: n => `on average ${n} unique requests per week`, week: 'Week', wk: 'wk', vanaf: 'from',
+    medUren: 'Median hours per week', medTarief: 'Median maximum rate', noemUren: (a, b) => `(${a} of ${b} state hours)`,
+    noemTarief: a => `(${a} state a rate)`, tariefGebied: 'Median rate per ICU service',
+    tariefUitleg: 'Rates are the (maximum) rate stated in the request, not what was offered.',
+    inSel: (n, meer) => `${n} requests · newest first${meer ? ' (300 shown)' : ''} · click a subject to open the mail in Outlook`,
+    kol: ['Date', 'Subject', 'End client', 'Role', 'ICU service', 'Hard skills', 'Hours', 'Rate', 'Channel'],
+    geenOnd: '(no subject)', dub: 'duplicate', uitDomein: 'Derived from sender domain',
+    dim: { gebied: 'Area', dienst: 'ICU service', buiten: 'Area', icu: 'Portfolio', functie: 'Role', klant: 'Client', skill: 'Skill', kanaal: 'Channel', profiel: 'Profile' },
+    filtersWeg: 'Clear all filters', filterWeg: 'Remove filter',
+    meta: (box, op, bezig, vol, n, g) => `${box}${op ? '' : ' · never fetched'} · ${n} mails in this period, ${g} of which no request`,
+    ronde: (st, wanneer, n, vol) => `Last fetch: ${wanneer}${n != null ? ` · ${n} new mail${n === 1 ? '' : 's'}` : ''} · ${st} · next: ${vol}`,
+    rOk: 'on schedule', rAchter: 'round missed, catching up', rFout: 'last attempt failed', rBezig: 'fetching…', rOm: 'at', vandaag: 'today', morgen: 'tomorrow',
+    nooit: 'never', fout: (t, m) => `Fetch failed (${t}): ${m}`, serverWeg: 'Salesradar server is not responding.',
+    loginFout: 'Sign-in failed:', opnieuw: 'Try again',
+    login: (url, code, tot) => `<b>Sign in to Microsoft once</b> with an account that may read the Sales mailbox.<br>Go to <a href="${url}" target="_blank" rel="noopener">${url}</a> and enter this code: <span class="code">${code}</span> <span class="sub">(valid until ${tot})</span>`,
+    nietVerbonden: box => `<b>Not connected to ${box} yet.</b>`, inloggen: 'Sign in to Microsoft', loginStartFout: 'Could not start sign-in.',
+    about: (tijd, box) => `<h2>How does Salesradar classify the mails?</h2>
+  <p>Every day at <b>${tijd}</b> Salesradar reads the new mails of <b>${box}</b> via Microsoft Graph and classifies them with fixed word lists (no AI): predictable and verifiable. Click a bar or service name to filter everything on it; click again to remove the filter. A filter applies to <b>all</b> cards at once: click "OpenShift", for example, and the ICU services, clients and roles also show only requests asking for OpenShift. <b>ICU services only</b> is on by default; the "Matches ICU services" tile and the "Skills outside the ICU portfolio" card always count all requests. <b>⟲ Reset all</b> returns to the starting view (ICU services only, 6 months, duplicates counted once).</p>
+  <table>
+    <tr><th>Item</th><th>How it is determined</th></tr>
+    <tr><td>Request</td><td>At least 3 request markers (request, assignment, start date, hourly rate, hours per week, CV…), or 2 plus a recognised role, or 1 if the sender is a known agency. Replies (RE:), automatic messages, newsletters and own outgoing mails do not count; forwarded mails (FW:) from colleagues do. Digest mails (e.g. Magnit) are split per request.</td></tr>
+    <tr><td>Hard skills</td><td>A named technology or product: OpenShift, Kubernetes, Db2, Oracle, COBOL, CICS, MQ, Kafka, Ansible, Azure, SAP…</td></tr>
+    <tr><td>ICU service</td><td>Each hard skill belongs to one area. Nine areas follow the service lines of ICU IT: Mainframe &amp; Linux, Cloud computing, Container platforms, DevOps &amp; automation, Data management &amp; databases, Middleware/APIs &amp; integration, Enterprise IT solutions, Security, Service operations &amp; monitoring. The rest (ERP, network, workplace, records management) counts as outside the portfolio.</td></tr>
+    <tr><td>Generic skills</td><td>Methods and soft skills: Agile, Scrum, ITIL, Prince2, communication, stakeholder management…</td></tr>
+    <tr><td>Profile</td><td><span class="sw" style="background:var(--p1)"></span> <b>Specialist</b>: 2 or more hard-skill terms · <span class="sw" style="background:var(--p2)"></span> <b>Mixed</b>: exactly 1 · <span class="sw" style="background:var(--p3)"></span> <b>Generic</b>: none.</td></tr>
+    <tr><td>End client</td><td>1) a line such as "Klant:" or "Opdrachtgever:"; 2) a sentence like "Voor onze opdrachtgever … zoeken wij"; 3) the subject ("Belastingdienst 12425 | …"); 4) a known organisation in the text; 5) the domain of a direct sender. If an agency names no client: "Confidential" or "Unknown".</td></tr>
+    <tr><td>Duplicate</td><td>The same assignment often arrives via several agencies or as a reminder. Within 21 days a mail is a duplicate on: <b>A</b> a shared reference number (e.g. 2026-IBS-0418) plus the same client or role; <b>B</b> a largely identical assignment text (agencies copy the client's description); <b>C</b> the same known client, role and nearly the same job title; <b>D</b> the same subject. Two different known clients are never duplicates. The first mail stays and receives the channels (+1, +2 in the list) and missing details such as the client name. Switch "Count duplicates once" off to see all mails.</td></tr>
+  </table>
+  <p><b>Verify:</b> export the CSV (⤓) and check a sample of 10 requests; open them in Outlook via the link in the list. Something misclassified? Extend <code>taxonomie.json</code> (see README); the dashboard then reclassifies all mails.</p>`,
+  },
+};
+// Namen van categorieën (de server levert ze in het Nederlands; filters blijven op de Nederlandse waarde werken)
+const NAMEN_EN = {
+  'Containerplatforms': 'Container platforms', 'DevOps & automatisering': 'DevOps & automation', "Middleware, API's & integratie": 'Middleware, APIs & integration',
+  'ERP & bedrijfsapplicaties': 'ERP & business applications', 'Netwerk': 'Network', 'Werkplek & Microsoft 365': 'Workplace & Microsoft 365',
+  'Informatiebeheer & DIV': 'Information & records management', 'Overig': 'Other', 'Onbekend': 'Unknown', 'Vertrouwelijk': 'Confidential',
+  'ICU-dienst': 'ICU service', 'Buiten portfolio': 'Outside portfolio', 'Specialistisch': 'Specialist', 'Gemengd': 'Mixed', 'Generiek': 'Generic',
+  'DBA / databasespecialist': 'DBA / database specialist', 'Mainframe specialist': 'Mainframe specialist', 'Platform / DevOps engineer': 'Platform / DevOps engineer',
+  'Middleware engineer': 'Middleware engineer', 'Architect': 'Architect', 'Developer': 'Developer', 'Data engineer / analist': 'Data engineer / analyst',
+  'Tester / QA': 'Tester / QA', 'Systeem- / applicatiebeheerder': 'System / application administrator', 'Netwerkbeheerder': 'Network engineer',
+  'Werkplekspecialist': 'Workplace specialist', 'Functioneel beheerder': 'Functional administrator', 'DIV / informatiebeheer': 'Records management',
+  'Project engineer': 'Project engineer', 'Projectmanager': 'Project manager', 'Scrum master / agile coach': 'Scrum master / agile coach',
+  'Product owner': 'Product owner', 'Business- / informatieanalist': 'Business / information analyst', 'Adviseur / consultant': 'Advisor / consultant',
+  'communicatief': 'communicative', 'teamspeler': 'team player', 'zelfstandig': 'independent', 'analytisch': 'analytical', 'klantgericht': 'customer-oriented',
+  'resultaatgericht': 'results-oriented', 'flexibel': 'flexible', 'samenwerken': 'collaboration', 'proactief': 'proactive', 'Gemeente': 'Municipality',
+};
+let taal = 'nl';
+try { taal = JSON.parse(localStorage.getItem('salesradar') || '{}').taal === 'en' ? 'en' : 'nl'; } catch {}
+const t = (k, ...a) => { const v = L[taal][k]; return typeof v === 'function' ? v(...a) : v; };
+const tijdenTekst = (s) => { const l = String(s).split(/[,;\s]+/).filter(Boolean); return l.length > 1 ? l.slice(0, -1).join(', ') + (taal === 'en' ? ' and ' : ' en ') + l[l.length - 1] : l[0]; };
+const nm = (x) => (taal === 'en' ? (NAMEN_EN[x] || String(x).replace(' (nieuw)', ' (new)')) : x);
+
+// ───────────────────────── hulpjes ─────────────────────────
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf = (n) => Number(n).toLocaleString(t('loc'));
+const dec = (n) => Number(n).toLocaleString(t('loc'), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const pct = (n) => `${Math.round(n * 100)}%`;
+const PROFIELEN = ['Specialistisch', 'Gemengd', 'Generiek'];
+const PKLEUR = { Specialistisch: 'var(--p1)', Gemengd: 'var(--p2)', Generiek: 'var(--p3)' };
+const PTEKST = { Specialistisch: 'var(--p1t)', Gemengd: 'var(--p2t)', Generiek: 'var(--p3t)' };
+
+let dagen = 182, enkel = true, data = null, ICU = [];
+const STANDAARD = { icu: 'ICU-dienst' };       // beginstand: alleen aanvragen die bij ICU-diensten passen
+const filters = { ...STANDAARD };
+try { const s = JSON.parse(localStorage.getItem('salesradar') || '{}'); if (s.dagen) dagen = s.dagen; if (s.enkel === false) enkel = false; } catch {}
+function bewaar() { try { localStorage.setItem('salesradar', JSON.stringify({ dagen, enkel, taal })); } catch {} }
+
+const kleurDienst = (d) => { const i = ICU.indexOf(d); return i >= 0 && i < 9 ? `var(--c${i + 1})` : 'var(--other)'; };
+const pijl = (d, eenheid = '%', pill = false) => d == null ? '' : d === 0 ? '<span class="gelijk">=</span>'
+  : `<span class="${pill ? (d > 0 ? 'pill-up' : 'pill-dn') : (d > 0 ? 'up' : 'dn')}">${d > 0 ? '▲ +' : '▼ '}${d}${eenheid}</span>`;
+const DIM = {
+  gebied: r => r.gebieden,
+  dienst: r => r.icuGebieden || [],
+  buiten: r => r.gebieden.filter(g => !ICU.includes(g) && g !== 'Overig'),
+  icu: r => [r.icu ? 'ICU-dienst' : 'Buiten portfolio'],
+  functie: r => [r.functie], klant: r => [r.klant], skill: r => r.skills.map(s => s.naam),
+  kanaal: r => r.kanalen || [r.kanaal], profiel: r => [r.profiel],
+};
+const past = (r) => Object.entries(filters).every(([d, v]) => DIM[d](r).includes(v));
+function zet(d, v) { if (filters[d] === v) delete filters[d]; else filters[d] = v; teken(); }
+const periodeNaam = () => t({ 28: 'p28', 90: 'p90', 182: 'p182', 365: 'p365' }[dagen] || 'p90');
+
+function tel(rijen, get) {
+  const m = new Map();
+  for (const r of rijen) for (const k of new Set(get(r))) m.set(k, (m.get(k) || 0) + 1);
+  return [...m.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(b[0]));
+}
+
+// tooltip
+const tip = $('tip');
+document.addEventListener('mousemove', (e) => {
+  const el = e.target.closest('[data-tip]');
+  if (!el) { tip.style.display = 'none'; return; }
+  tip.textContent = el.dataset.tip; tip.style.display = 'block'; tip.style.left = e.clientX + 'px'; tip.style.top = e.clientY + 'px';
+});
+
+// ───────────────────────── onderdelen ─────────────────────────
+function balken(el, meer, dim, rijen, { max = 12, extra = null, kleur = null } = {}) {
+  const lijst = tel(rijen, DIM[dim]);
+  const top = lijst.slice(0, max), rest = lijst.slice(max);
+  if (!top.length) { $(el).innerHTML = `<div class="empty" style="grid-column:1/-1">${t('geen')}</div>`; $(meer).textContent = ''; return; }
+  const hoogste = top[0][1];
+  $(el).innerHTML = top.map(([k, n]) => {
+    const sub = extra ? `<small>${esc(nm(extra(k) || ''))}</small>` : '';
+    return `<div class="row${filters[dim] === k ? ' sel' : ''}" data-dim="${dim}" data-val="${esc(k)}"><span class="lab" title="${esc(nm(k))}">${esc(nm(k))}${sub}</span>` +
+      `<span class="track"><div class="seg" style="width:${(n / hoogste) * 100}%;background:${kleur ? kleur(k) : 'var(--series)'}" data-tip="${esc(nm(k))}: ${t('nAanvr', n)}"></div></span><span class="val">${nf(n)}</span></div>`;
+  }).join('');
+  $(meer).textContent = rest.length ? t('meer', rest.length, nf(rest.reduce((s, x) => s + x[1], 0))) : '';
+}
+
+function icuKaart(rijen) {
+  const per = ICU.map(d => {
+    const rd = rijen.filter(r => (r.icuGebieden || []).includes(d));
+    return { d, n: rd.length, skills: tel(rd, r => r.skills.filter(x => x.gebied === d).map(x => x.naam)).slice(0, 6) };
+  }).sort((a, b) => b.n - a.n);
+  const totIcu = rijen.filter(r => r.icu).length;
+  $('s-icu').textContent = t('icuSub', nf(totIcu), nf(rijen.length), rijen.length ? pct(totIcu / rijen.length) : '–');
+  $('c-icu').innerHTML = per.map(({ d, n, skills }) => {
+    const hoog = skills.length ? skills[0][1] : 1, kl = kleurDienst(d);
+    return `<div class="dienst${n ? '' : ' leeg'}" style="border-top:3px solid ${kl}"><h3 data-dim="dienst" data-val="${esc(d)}" title="${esc(t('filterOp', nm(d)))}"><span style="color:var(--ink);font-weight:650"><i class="swl" style="background:${kl}"></i>${esc(nm(d))}</span> <span>${nf(n)}${rijen.length ? ' · ' + pct(n / rijen.length) : ''}</span></h3>
+      <div class="bars">${skills.map(([k, c]) => `<div class="row${filters.skill === k ? ' sel' : ''}" data-dim="skill" data-val="${esc(k)}"><span class="lab">${esc(k)}</span><span class="track"><div class="seg" style="width:${(c / hoog) * 100}%;background:${kl}" data-tip="${esc(k)}: ${t('nAanvr', c)}"></div></span><span class="val">${c}</span></div>`).join('') || `<span class="empty" style="grid-column:1/-1">${t('geenKort')}</span>`}</div></div>`;
+  }).join('');
+}
+
+function trendKaart(nu, vorig, heeftVorig) {
+  if (!heeftVorig) { $('c-trend').innerHTML = `<div class="empty">${t('trendLeeg', periodeNaam())}</div>`; return; }
+  const a = new Map(tel(nu, r => r.skills.map(x => x.naam))), b = new Map(tel(vorig, r => r.skills.map(x => x.naam)));
+  const gebiedVan = Object.fromEntries([...vorig, ...nu].flatMap(r => r.skills.map(x => [x.naam, x.gebied])));
+  const d = [...new Set([...a.keys(), ...b.keys()])].map(k => [k, a.get(k) || 0, b.get(k) || 0]).filter(x => x[1] + x[2] >= 3);
+  const op = d.filter(x => x[1] > x[2]).sort((x, y) => (y[1] - y[2]) - (x[1] - x[2])).slice(0, 7);
+  const af = d.filter(x => x[1] < x[2]).sort((x, y) => (x[1] - x[2]) - (y[1] - y[2])).slice(0, 4);
+  const maxD = Math.max(1, ...[...op, ...af].map(x => Math.abs(x[1] - x[2])));
+  const rij = ([k, n, v]) => { const diff = n - v, w = Math.abs(diff) / maxD * 100, icu = ICU.includes(gebiedVan[k]);
+    return `<span data-dim="skill" data-val="${esc(k)}" style="cursor:pointer"><i class="swl" style="background:${kleurDienst(gebiedVan[k])}"></i>${esc(k)}${icu ? '' : ` <span class="sub">(${t('buitenPf')})</span>`}</span>
+      <span class="divbar" aria-hidden="true"><span>${diff < 0 ? `<i style="width:${w}%"></i>` : ''}</span><span>${diff > 0 ? `<i style="width:${w}%"></i>` : ''}</span></span>
+      <span>${v} → ${n}</span><span>${v ? pijl(Math.round((n / v - 1) * 100)) : `<span class="up">▲ ${t('nieuw')}</span>`}</span>`; };
+  $('c-trend').innerHTML = (op.length || af.length)
+    ? `<div class="trend">${[...op, ...af].map(rij).join('')}</div><div class="ref"><span>${t('trendUitleg', periodeNaam())} ${t('kleurUitleg')}</span></div>`
+    : `<div class="empty">${t('trendGeen')}</div>`;
+}
+
+const mediaan = a => { a = a.filter(x => x != null); if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+function marktKaart(nu, vorig, heeftVorig, nuAlles = nu, vorigAlles = vorig) {
+  const weken = dagen / 7;
+  const deel = (rij, f, basis = () => true) => { const b = rij.filter(basis); return b.length ? b.filter(f).length / b.length : null; };
+  const bemNu = new Set(nu.filter(r => r.viaBemiddelaar).map(r => r.kanaal)), bemV = new Set(vorig.filter(r => r.viaBemiddelaar).map(r => r.kanaal));
+  const ind = [
+    [t('iWeek'), r => r.length / weeks(r), 'getal1'],
+    [t('iTarief'), r => mediaan(r.map(x => x.tarief)), 'euro'],
+    [t('iUren'), r => mediaan(r.map(x => x.uren)), 'getal'],
+    [t('iLooptijd'), r => mediaan(r.map(x => x.looptijd)), 'getal1'],
+    [t('iZzp'), r => deel(r, x => x.zzp === 'nee', x => x.zzp), 'pct'],
+    [t('iPubliek'), r => deel(r, x => x.sector === 'Publiek', x => x.sector !== 'Onbekend'), 'pct'],
+    [t('iSpec'), r => deel(r, x => x.profiel === 'Specialistisch'), 'pct'],
+    [t('iIcu'), r => deel(r === nu ? nuAlles : vorigAlles, x => x.icu), 'pct'],
+    [t('iBem'), r => deel(r, x => x.viaBemiddelaar), 'pct'],
+    [t('iBemN'), r => new Set(r.filter(x => x.viaBemiddelaar).map(x => x.kanaal)).size, 'getal'],
+  ];
+  function weeks() { return weken; }
+  const fmt = (v, s) => v == null ? '–' : s === 'euro' ? '€ ' + nf(Math.round(v)) : s === 'pct' ? pct(v) : s === 'getal1' ? dec(v) : nf(Math.round(v));
+  const vers = (a, b, s) => {
+    if (a == null || b == null || !heeftVorig) return '';
+    const d = s === 'pct' ? Math.round((a - b) * 100) : b ? Math.round((a / b - 1) * 100) : null;
+    return pijl(d, s === 'pct' ? ' ' + t('pp') : '%', true);
+  };
+  const kop = `<tr><th>${t('mInd')}</th>${heeftVorig ? `<th>${t('mVorig')}</th>` : ''}<th>${t('mNu')}</th>${heeftVorig ? `<th>${t('mVerschil')}</th>` : ''}</tr>`;
+  const tabel1 = `<table class="mt">${kop}${ind.map(([naam, f, s]) => { const a = f(nu), b = heeftVorig ? f(vorig) : null;
+    return `<tr><td>${naam}</td>${heeftVorig ? `<td>${fmt(b, s)}</td>` : ''}<td>${fmt(a, s)}</td>${heeftVorig ? `<td>${vers(a, b, s)}</td>` : ''}</tr>`; }).join('')}
+    ${heeftVorig ? `<tr><td>${t('iNieuwBem')}</td><td></td><td colspan="2">${[...bemNu].filter(x => !bemV.has(x)).map(x => esc(nm(x))).join(', ') || '–'}</td></tr>` : ''}</table>`;
+  const per = ICU.map(d => { const a = nu.filter(r => (r.icuGebieden || []).includes(d)), b = vorig.filter(r => (r.icuGebieden || []).includes(d));
+    return { d, a, b, ta: mediaan(a.map(x => x.tarief)), tb: mediaan(b.map(x => x.tarief)) }; }).filter(x => x.a.length || x.b.length)
+    .sort((x, y) => (y.a.length - y.b.length) - (x.a.length - x.b.length));
+  const hoogA = Math.max(1, ...per.map(x => x.a.length));
+  const tabel2 = `<table class="mt"><tr><th>${t('mDienst')}</th>${heeftVorig ? `<th>${t('mAanvr')} ${t('mVorig')}</th>` : ''}<th>${t('mAanvr')} ${t('mNu')}</th>${heeftVorig ? `<th>${t('mVerschil')}</th>` : ''}<th>${t('mTarief')}</th></tr>
+    ${per.map(x => `<tr data-dim="dienst" data-val="${esc(x.d)}" style="cursor:pointer"><td><i class="swl" style="background:${kleurDienst(x.d)}"></i>${esc(nm(x.d))}</td>${heeftVorig ? `<td>${x.b.length}</td>` : ''}<td><span class="mini" style="width:${Math.round(x.a.length / hoogA * 60)}px;background:${kleurDienst(x.d)}"></span>${x.a.length}</td>${heeftVorig ? `<td>${vers(x.a.length, x.b.length, 'n')}</td>` : ''}<td>${fmt(x.ta, 'euro')}${heeftVorig && x.ta && x.tb ? ` <span class="sub">(${fmt(x.tb, 'euro')})</span>` : ''}</td></tr>`).join('')}</table>`;
+  $('s-markt').textContent = heeftVorig ? t('marktSub', periodeNaam()) : t('marktSubLeeg', periodeNaam());
+  $('c-markt').innerHTML = tabel1 + tabel2 + (heeftVorig ? `<div class="ref" style="grid-column:1/-1"><span>${t('kleurUitleg')}</span></div>` : '');
+}
+
+function profielKaart(rijen) {
+  const n = rijen.length;
+  if (!n) { $('c-profiel').innerHTML = `<div class="empty">${t('geen')}</div>`; return; }
+  const c = Object.fromEntries(PROFIELEN.map(p => [p, rijen.filter(r => r.profiel === p).length]));
+  const hard = rijen.reduce((s, r) => s + r.skills.length, 0), alg = rijen.reduce((s, r) => s + r.algemeen.length, 0);
+  const topAlg = tel(rijen, r => r.algemeen).slice(0, 5).map(([k, v]) => `${esc(nm(k))} (${v})`).join(', ');
+  $('c-profiel').innerHTML = `
+    <div class="big">${pct((c.Specialistisch + c.Gemengd) / n)} <span class="sub" style="font-size:14px;letter-spacing:0">${t('vraagtHard')}</span></div>
+    <div class="stack">${PROFIELEN.filter(p => c[p]).map(p => `<div data-dim="profiel" data-val="${p}" style="width:${(c[p] / n) * 100}%;background:${PKLEUR[p]};color:${PTEKST[p]}" data-tip="${nm(p)}: ${t('nAanvr', c[p])} (${pct(c[p] / n)})">${c[p] / n >= .08 ? pct(c[p] / n) : ''}</div>`).join('')}</div>
+    <div class="legend">${PROFIELEN.map(p => `<span><i class="sw" style="background:${PKLEUR[p]}"></i>${nm(p)} ${nf(c[p])}</span>`).join('')}</div>
+    <div class="kv">
+      <span>${t('hardTermen')}</span><span>${nf(hard)}</span>
+      <span>${t('algTermen')}</span><span>${nf(alg)}</span>
+      <span>${t('verhouding')}</span><span>${alg ? dec(hard / alg) + ' : 1' : '–'}</span>
+      <span>${t('gemHard')}</span><span>${dec(hard / n)}</span>
+    </div>
+    <div class="ref"><span>${t('topAlg')}: ${topAlg || '–'}</span></div>`;
+}
+
+function weekKaart(rijen) {
+  const eind = Date.now(), start = eind - dagen * 864e5;
+  const maandag = (x) => { const d = new Date(x); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
+  const weken = []; for (let x = maandag(start); x <= eind; x += 7 * 864e5) weken.push({ t: x, n: 0, i: 0 });
+  for (const r of rijen) { const d = Date.parse(r.datum), w = weken.find(x => d >= x.t && d < x.t + 7 * 864e5); if (w) { w.n++; if (r.icu) w.i++; } }
+  const W = 600, H = 200, Lm = 30, B = 22, T = 8, max = Math.max(1, ...weken.map(w => w.n));
+  const stap = Math.max(1, Math.ceil(max / 4)), ticks = []; for (let v = 0; v <= max + stap - 1; v += stap) ticks.push(v);
+  const top = ticks[ticks.length - 1] || 1, bw = (W - Lm) / weken.length, y = v => H - B - (v / top) * (H - B - T);
+  const wk = x => { const d = new Date(x); d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7)); const j = new Date(d.getFullYear(), 0, 4); return 1 + Math.round(((d - j) / 864e5 - 3 + ((j.getDay() + 6) % 7)) / 7); };
+  const gem = rijen.length / Math.max(1, weken.length);
+  const [lIcu, lBuiten] = t('legWeek');
+  $('c-week').innerHTML = `<div class="legend"><span><i class="sw" style="background:var(--series)"></i>${lIcu}</span><span><i class="sw" style="background:var(--other)"></i>${lBuiten}</span><span><i class="sw" style="background:transparent;border-top:2px dashed var(--ink2);border-radius:0;height:0"></i>${t('gemWeek', dec(gem))}</span></div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('kWeek'))}">
+    ${ticks.map(v => `<line x1="${Lm}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${Lm - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('')}
+    ${weken.map((w, i) => { const x = Lm + i * bw + 1, bwi = Math.max(2, bw - 3), hb = y(w.n), hi = y(w.i);
+      return `<g data-tip="${t('week')} ${wk(w.t)} (${t('vanaf')} ${new Date(w.t).toLocaleDateString(t('loc'), { day: 'numeric', month: 'short' })}): ${t('nAanvr', w.n)} · ${lIcu} ${w.i}">
+        <rect x="${Lm + i * bw}" y="${T}" width="${bw}" height="${H - B - T}" fill="transparent"/>
+        ${w.i ? `<rect x="${x}" y="${hi}" width="${bwi}" height="${H - B - hi}" fill="var(--series)"/>` : ''}
+        ${w.n > w.i ? `<path d="M${x},${hi - (w.i ? 2 : 0)} V${hb + 3} q0,-3 3,-3 h${bwi - 6} q3,0 3,3 V${hi - (w.i ? 2 : 0)} z" fill="var(--other)"/>` : ''}
+        ${i % Math.ceil(weken.length / 9) === 0 ? `<text x="${x + bw / 2 - 1}" y="${H - 6}" text-anchor="middle">${t('wk')} ${wk(w.t)}</text>` : ''}</g>`; }).join('')}
+    <line x1="${Lm}" x2="${W}" y1="${y(gem)}" y2="${y(gem)}" stroke="var(--ink2)" stroke-dasharray="4 4"/>
+    <line x1="${Lm}" x2="${W}" y1="${H - B}" y2="${H - B}" stroke="var(--axis)"/></svg>`;
+  $('s-week').textContent = t('gemWeek', dec(gem));
+}
+
+function urenKaart(rijen) {
+  const u = rijen.map(r => r.uren).filter(Boolean), tr = rijen.map(r => r.tarief).filter(Boolean);
+  const per = tel(rijen.filter(r => r.tarief && r.icuDienst), r => [r.icuDienst]).slice(0, 9)
+    .map(([g]) => [g, mediaan(rijen.filter(r => r.tarief && r.icuDienst === g).map(r => r.tarief))]).sort((a, b) => b[1] - a[1]);
+  const hoog = Math.max(1, ...per.map(x => x[1])), alg = mediaan(tr);
+  $('c-uren').innerHTML = `<div class="kv">
+      <span>${t('medUren')}</span><span>${u.length ? mediaan(u) : '–'} <span class="sub">${t('noemUren', u.length, rijen.length)}</span></span>
+      <span>${t('medTarief')}</span><span>${tr.length ? '€ ' + nf(alg) : '–'} <span class="sub">${t('noemTarief', tr.length)}</span></span>
+    </div>
+    ${per.length ? `<div class="sub" style="margin:12px 0 4px">${t('tariefGebied')}</div><div class="bars">${per.map(([g, m]) =>
+      `<div class="row" data-dim="dienst" data-val="${esc(g)}"><span class="lab"><i class="swl" style="background:${kleurDienst(g)}"></i>${esc(nm(g))}</span><span class="track"><div class="seg" style="width:${(m / hoog) * 100}%;background:${kleurDienst(g)}" data-tip="${esc(nm(g))}: € ${nf(Math.round(m))}"></div></span><span class="val">€&nbsp;${nf(Math.round(m))}</span></div>`).join('')}</div>` : ''}
+    <div class="ref"><span>${t('tariefUitleg')}</span></div>`;
+}
+
+function lijst(rijen) {
+  const r2 = [...rijen].sort((a, b) => (a.datum < b.datum ? 1 : -1)).slice(0, 300);
+  $('s-list').textContent = t('inSel', nf(rijen.length), rijen.length > 300);
+  const okLink = (u) => /^https:\/\/outlook\.(office|office365|live)\.com\/|^https:\/\/outlook\.cloud\.microsoft\//.test(u || '');
+  $('c-list').innerHTML = `<thead><tr>${t('kol').map(k => `<th>${k}</th>`).join('')}</tr></thead><tbody>${
+    r2.map(r => `<tr class="${r.dubbel ? 'dubbel' : ''}"><td class="num">${new Date(r.datum).toLocaleDateString(t('loc'), { day: 'numeric', month: 'short' })}</td>
+      <td>${okLink(r.webLink) ? `<a href="${esc(r.webLink)}" target="_blank" rel="noopener">${esc(r.onderwerp || t('geenOnd'))}</a>` : esc(r.onderwerp || t('geenOnd'))}${r.dubbel ? ` <span class="sub">(${t('dub')})</span>` : ''}</td>
+      <td>${esc(nm(r.klant))}${r.klantBron === 'domein' ? ` <span class="sub" title="${esc(t('uitDomein'))}">ⓓ</span>` : ''}</td><td>${esc(nm(r.functie))}</td>
+      <td>${r.icuDienst ? `<i class="swl" style="background:${kleurDienst(r.icuDienst)}"></i>${esc(nm(r.icuDienst))}` : `<span class="sub">${esc(nm(r.gebied))}</span>`}</td>
+      <td>${r.skills.slice(0, 6).map(s => `<span class="tag${s.icu ? '' : ' buiten'}">${esc(s.naam)}</span>`).join('')}</td>
+      <td class="num">${r.uren || ''}</td><td class="num">${r.tarief ? '€ ' + r.tarief : ''}</td><td>${esc(nm(r.kanaal))}${(r.kanalen || []).length > 1 ? ` <span class="tag" title="${esc(t('viaKanalen', r.kanalen.slice(1).map(nm).join(', ')))}">+${r.kanalen.length - 1}</span>` : ''}</td></tr>`).join('')}</tbody>`;
+}
+
+function tegels(nu, vorig, heeftVorig, dubbelWeg, nuAlles = nu, vorigAlles = vorig) {
+  const d = (a, b) => heeftVorig && b ? `${pijl(Math.round((a / b - 1) * 100))} ${t('tovVorig', periodeNaam())}` : t('geenVorig');
+  const icu = nuAlles.length ? nuAlles.filter(r => r.icu).length / nuAlles.length : 0;      // altijd over alle aanvragen
+  const icuV = heeftVorig && vorigAlles.length ? vorigAlles.filter(r => r.icu).length / vorigAlles.length : null;
+  const ts = tel(nu, r => r.skills.filter(x => x.icu).map(x => x.naam))[0];
+  const tsGebied = ts ? (nu.flatMap(r => r.skills).find(x => x.naam === ts[0]) || {}).gebied : null;
+  const td = tel(nu, DIM.dienst)[0];
+  const klanten = new Set(nu.map(r => r.klant).filter(k => !['Onbekend', 'Vertrouwelijk'].includes(k)));
+  // sparkline: aanvragen per week
+  const wkn = Math.max(1, Math.ceil(dagen / 7)), tellen = Array(wkn).fill(0), nuT = Date.now();
+  for (const r of nu) { const i = wkn - 1 - Math.floor((nuT - Date.parse(r.datum)) / (7 * 864e5)); if (i >= 0 && i < wkn) tellen[i]++; }
+  const mx = Math.max(1, ...tellen), pts = tellen.map((v, i) => `${(i / Math.max(1, wkn - 1)) * 100},${26 - (v / mx) * 24}`).join(' ');
+  const spark = `<svg class="spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--series)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+  $('strip').innerHTML = `
+    <div class="tile"><div class="tl">${t('tAanvragen', periodeNaam())}</div><div class="big">${nf(nu.length)} <span class="sub" style="font-size:12px;font-weight:400;letter-spacing:0">${t('scope', enkel, !!filters.icu)}</span></div><div class="delta">${d(nu.length, vorig.length)}</div>${spark}${dubbelWeg ? `<div class="delta">${t('dubWeg', nf(dubbelWeg))}</div>` : ''}</div>
+    <div class="tile"><div class="tl">${t('tIcu')}</div><div class="big">${pct(icu)} <span class="sub" style="font-size:12px;font-weight:400;letter-spacing:0">${t('tIcuSub')}</span></div><div class="delta">${icuV == null ? t('geenVorig') : `${pijl(Math.round((icu - icuV) * 100), ' ' + t('pp'))} ${t('tovVorig', periodeNaam())}`}</div>
+      <div class="meter" aria-hidden="true"><div style="width:${icu * 100}%;background:var(--series)"></div><div style="width:${(1 - icu) * 100}%;background:var(--other)"></div></div></div>
+    <div class="tile" style="border-top:3px solid ${td ? kleurDienst(td[0]) : 'var(--ring)'}"><div class="tl">${t('tDienst')}</div><div class="big txt" title="${esc(td ? nm(td[0]) : '')}">${esc(td ? nm(td[0]) : '–')}</div><div class="delta">${td ? `${t('nAanvr', td[1])} · ${pct(td[1] / nu.length)} ${t('icuDeel')}` : ''}</div></div>
+    <div class="tile" style="border-top:3px solid ${tsGebied ? kleurDienst(tsGebied) : 'var(--ring)'}"><div class="tl">${t('tSkill')}</div><div class="big txt">${esc(ts ? ts[0] : '–')}</div><div class="delta">${ts ? t('inAanvr', ts[1], pct(ts[1] / nu.length)) : ''}${tsGebied ? ` · ${esc(nm(tsGebied))}` : ''}</div></div>
+    <div class="tile"><div class="tl">${t('tKlanten')}</div><div class="big">${nf(klanten.size)}</div><div class="delta">${t('tKlantenSub')}</div></div>`;
+}
+
+// ───────────────────────── tekenen ─────────────────────────
+function vasteTeksten() {
+  document.documentElement.lang = taal;
+  for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t);
+  for (const el of document.querySelectorAll('[data-tt]')) el.title = t(el.dataset.tt);
+  for (const b of document.querySelectorAll('[data-taal]')) b.classList.toggle('on', b.dataset.taal === taal);
+  $('about').innerHTML = t('about', esc(tijdenTekst(data ? data.meta.ophaalTijd : '07:00,13:00')), esc(data ? data.meta.mailbox : 'sales@icu-it.nl'));
+}
+
+function teken() {
+  if (!data) return;
+  const grens = new Date(Date.now() - dagen * 864e5).toISOString(), grensV = new Date(Date.now() - 2 * dagen * 864e5).toISOString();
+  const basis = data.aanvragen.filter(r => !enkel || !r.dubbel);
+  const nu = basis.filter(r => r.datum >= grens && past(r));
+  const pastZonderIcu = (r) => Object.entries(filters).every(([d, v]) => d === 'icu' || DIM[d](r).includes(v));
+  const nuAlles = basis.filter(r => r.datum >= grens && pastZonderIcu(r));
+  const vorigAlles = basis.filter(r => r.datum >= grensV && r.datum < grens && pastZonderIcu(r));
+  const vorig = basis.filter(r => r.datum >= grensV && r.datum < grens && past(r));
+  // vorige periode alleen vergelijken als die (bijna) helemaal is opgehaald
+  const heeftVorig = !!data.meta.eersteMail && Date.parse(data.meta.eersteMail) <= Date.parse(grensV) + 7 * 864e5;
+  const dubbelWeg = enkel ? data.aanvragen.filter(r => r.dubbel && r.datum >= grens && past(r)).length : 0;
+  tegels(nu, vorig, heeftVorig, dubbelWeg, nuAlles, vorigAlles);
+  $('chips').innerHTML = Object.entries(filters).map(([k, v]) => `<span class="chip">${t('dim')[k]}: ${esc(nm(v))} <button data-weg="${k}" aria-label="${esc(t('filterWeg'))}">×</button></span>`).join('') +
+    (Object.keys(filters).length > 1 ? `<button class="btn" data-weg="*">${t('filtersWeg')}</button>` : '');
+  $('icuonly').classList.toggle('on', filters.icu === 'ICU-dienst');
+  const isStandaard = Object.keys(filters).length === 1 && filters.icu === 'ICU-dienst';
+  const actief = !isStandaard || dagen !== 182 || !enkel;
+  $('reset').classList.toggle('aan', actief);
+  const fl = Object.entries(filters).filter(([k]) => k !== 'icu').map(([k, v]) => `${t('dim')[k].toLowerCase()} <b>${esc(nm(v))}</b>`);
+  $('hint').className = 'hint' + (fl.length ? ' actief' : '');
+  $('hint').innerHTML = (filters.icu ? t('hintIcu') + ' ' : t('hintAlles') + ' ') + (fl.length ? t('hintAan', fl.join(t('en')), nf(nu.length)) : t('hintUit'));
+  icuKaart(nu);
+  marktKaart(nu, vorig, heeftVorig, nuAlles, vorigAlles);
+  const gebiedVan = Object.fromEntries(nu.flatMap(r => r.skills.map(s => [s.naam, s.gebied])));
+  balken('c-skill', 'm-skill', 'skill', nu, { max: 25, extra: k => gebiedVan[k], kleur: k => kleurDienst(gebiedVan[k]) });
+  const inBeeld = [...new Set(tel(nu, DIM.skill).slice(0, 25).map(([k]) => gebiedVan[k]))];
+  $('leg-skill').innerHTML = [...ICU.filter(g => inBeeld.includes(g)).map(g => `<span><i class="sw" style="background:${kleurDienst(g)}"></i>${esc(nm(g))}</span>`),
+    ...(inBeeld.some(g => !ICU.includes(g)) ? [`<span><i class="sw" style="background:var(--other)"></i>${t('legBuiten')}</span>`] : [])].join('');
+  trendKaart(nu, vorig, heeftVorig);
+  profielKaart(nu);
+  balken('c-buiten', 'm-buiten', 'buiten', nuAlles, { max: 8, kleur: () => 'var(--other)' });   // los van het ICU-filter
+  balken('c-klant', 'm-klant', 'klant', nu, { max: 15 });
+  balken('c-functie', 'm-functie', 'functie', nu);
+  weekKaart(nu);
+  balken('c-kanaal', 'm-kanaal', 'kanaal', nu, { max: 10 });
+  urenKaart(nu);
+  lijst(nu);
+}
+
+function rondeTekst(m) {
+  const el = $('ronde');
+  if (!m.laatsteOphaal) { el.textContent = ''; el.className = 'ronde'; return; }
+  const loc = t('loc'), d = new Date(m.laatsteOphaal), v = new Date(m.volgendeOphaal);
+  const uur = (x) => x.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' });
+  const wanneer = `${d.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} ${t('rOm')} ${uur(d)}`;
+  const dag = (x) => { const a = new Date(); a.setHours(0, 0, 0, 0); const b = new Date(x); b.setHours(0, 0, 0, 0); const n = Math.round((b - a) / 864e5);
+    return n === 0 ? t('vandaag') : n === 1 ? t('morgen') : x.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' }); };
+  const fout = m.fout && m.fout.code !== 'login';
+  const st = m.bezig ? 'bezig' : fout ? 'fout' : m.achter ? 'achter' : 'ok';
+  el.className = 'ronde' + (st === 'ok' ? '' : ' ' + st);
+  el.textContent = t('ronde', t({ ok: 'rOk', achter: 'rAchter', fout: 'rFout', bezig: 'rBezig' }[st]), wanneer, m.laatsteNieuw, `${dag(v)} ${uur(v)}`);
+}
+
+function metaTekst(m) {
+  const f = (s) => s ? new Date(s).toLocaleString(t('loc'), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : t('nooit');
+  $('meta').textContent = t('meta', m.mailbox, m.laatsteOphaal, m.bezig, f(m.volgendeOphaal), nf(m.mailsInPeriode), nf(m.geenAanvraag));
+  rondeTekst(m);
+  const err = $('err');
+  if (m.fout && m.fout.code !== 'login') { err.style.display = 'block'; err.textContent = t('fout', new Date(m.fout.time).toLocaleString(t('loc')), m.fout.message); }
+  else err.style.display = 'none';
+  const lg = $('login'), a = m.auth;
+  if (a.login && a.login.userCode) {
+    lg.style.display = 'block';
+    lg.innerHTML = a.login.error ? `<b>${t('loginFout')}</b> ${esc(a.login.error)} <button class="btn" id="dologin">${t('opnieuw')}</button>`
+      : t('login', esc(a.login.url), esc(a.login.userCode), new Date(a.login.expiresAt).toLocaleTimeString(t('loc'), { hour: '2-digit', minute: '2-digit' }));
+  } else if (!a.ingelogd && a.mode === 'device') {
+    lg.style.display = 'block';
+    lg.innerHTML = `${t('nietVerbonden', esc(m.mailbox))} <button class="btn" id="dologin">${t('inloggen')}</button>`;
+  } else lg.style.display = 'none';
+}
+
+async function laad() {
+  try {
+    const r = await fetch(`/api/data?dagen=${dagen * 2}`);
+    data = await r.json();
+    ICU = data.meta.icuGebieden || [];
+    vasteTeksten(); metaTekst(data.meta); teken();
+  } catch (e) { $('err').style.display = 'block'; $('err').textContent = t('serverWeg'); }
+}
+
+// ───────────────────────── bediening ─────────────────────────
+document.addEventListener('click', async (e) => {
+  const w = e.target.closest('[data-weg]');
+  if (w) { if (w.dataset.weg === '*') for (const k of Object.keys(filters)) delete filters[k]; else delete filters[w.dataset.weg]; return teken(); }
+  const r = e.target.closest('[data-dim]');
+  if (r) return zet(r.dataset.dim, r.dataset.val);
+  const tl = e.target.closest('[data-taal]');
+  if (tl) { taal = tl.dataset.taal; bewaar(); vasteTeksten(); if (data) { metaTekst(data.meta); teken(); } return; }
+  if (e.target.id === 'dologin') {
+    const x = await fetch('/api/login', { method: 'POST' }).then(y => y.json()).catch(() => ({}));
+    if (!x.ok) alert(x.message || t('loginStartFout'));
+    laad();
+  }
+});
+for (const b of document.querySelectorAll('[data-d]')) {
+  b.classList.toggle('on', Number(b.dataset.d) === dagen);
+  b.onclick = () => { dagen = Number(b.dataset.d); bewaar(); document.querySelectorAll('[data-d]').forEach(x => x.classList.toggle('on', x === b)); $('csv').href = `/api/export.csv?dagen=${dagen}`; laad(); };
+}
+$('csv').href = `/api/export.csv?dagen=${dagen}`;
+$('dub').classList.toggle('on', enkel);
+$('dub').onclick = () => { enkel = !enkel; $('dub').classList.toggle('on', enkel); bewaar(); teken(); };
+$('icuonly').onclick = () => zet('icu', 'ICU-dienst');
+$('reset').onclick = () => {
+  for (const k of Object.keys(filters)) delete filters[k];
+  Object.assign(filters, STANDAARD);
+  enkel = true; $('dub').classList.add('on');
+  const was = dagen; dagen = 182; bewaar();
+  document.querySelectorAll('[data-d]').forEach(x => x.classList.toggle('on', Number(x.dataset.d) === dagen));
+  $('csv').href = `/api/export.csv?dagen=${dagen}`;
+  if (was !== dagen) laad(); else teken();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+$('refresh').onclick = async () => { await fetch('/api/refresh', { method: 'POST' }); setTimeout(laad, 4000); };
+vasteTeksten();
+laad();
+setInterval(laad, 60e3);
+</script>
+</body>
+</html>
