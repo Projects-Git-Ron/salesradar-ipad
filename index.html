@@ -124,7 +124,9 @@
           border:1px solid var(--ink2); background:var(--surface); }
   .hint { font-size:13px; color:var(--ink2); margin:-6px 0 14px; }
   .hint.actief { background:var(--series-soft); border:1px solid var(--series); border-radius:10px; padding:8px 12px; color:var(--ink); }
-  #reset.aan { color:var(--ink); border-color:var(--series); font-weight:600; }
+  #reset { background:#1a7f37; border-color:#1a7f37; color:#fff; font-weight:600; }            /* groen: alles staat in de beginstand */
+  #reset.aan { background:#c62f30; border-color:#c62f30; color:#fff; }                       /* rood: er staat een selectie open */
+  #reset:hover { filter:brightness(1.08); } #reset:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
   .chip button { border:0; background:none; color:var(--ink2); cursor:pointer; font-size:14px; padding:0 4px; }
   .tag { display:inline-block; font-size:11px; padding:1px 6px; border-radius:6px; background:var(--series-soft); color:var(--ink); margin:1px 2px 1px 0; border:1px solid transparent; }
   .tag.buiten { background:transparent; border-color:var(--grid); }
@@ -209,15 +211,15 @@
 
 <script src="uitleg.js"></script>
 <script src="msal-browser.min.js"></script>
-<script src="salesradar.js?v=1.4.1"></script>
-<script src="ipad.js?v=1.4.1"></script>
+<script src="salesradar.js?v=1.4.2"></script>
+<script src="ipad.js?v=1.4.2"></script>
 <script>
 'use strict';
 // ───────────────────────── vertalingen (standaard Nederlands) ─────────────────────────
 const L = {
   nl: {
     loc: 'nl-NL', p28: '4 weken', p90: '3 maanden', p182: '6 maanden', p365: '12 maanden',
-    reset: '⟲ Alles resetten', resetTip: 'Zet alles terug naar de beginstand: alleen ICU-diensten, geen andere filters, periode 6 maanden, dubbele aanvragen 1× tellen',
+    reset: '⟲ Alles resetten', resetTip: 'Zet alles terug naar de beginstand: alleen ICU-diensten, geen andere filters, periode 6 maanden, dubbele aanvragen 1× tellen', resetGroen: 'Groen: alles staat in de beginstand.', resetRood: 'Rood: er staat een selectie open. Klik om alles terug te zetten naar de beginstand.',
     hintUit: 'Tip: klik op een gekleurde balk of dienstnaam om het hele dashboard daarop te filteren; alle kaarten tellen dan alleen nog aanvragen met die waarde. Ga met de muis over de naam van een kennisterm (of tik erop) voor uitleg.',
     hintAan: (f, n) => `<b>Filter actief:</b> alle kaarten tonen nu alleen de ${n} aanvragen met ${f}. Daardoor veranderen ook de andere getallen; bij "Mainframe & Linux" telt bijvoorbeeld alleen nog wat die aanvragen ook vragen. Klik nog eens op dezelfde balk, op × bij het filter of op <b>⟲ Alles resetten</b> om terug te gaan.`,
     en: ' én ',
@@ -283,7 +285,7 @@ const L = {
   },
   en: {
     loc: 'en-GB', p28: '4 weeks', p90: '3 months', p182: '6 months', p365: '12 months',
-    reset: '⟲ Reset all', resetTip: 'Back to the starting view: ICU services only, no other filters, period 6 months, duplicates counted once',
+    reset: '⟲ Reset all', resetTip: 'Back to the starting view: ICU services only, no other filters, period 6 months, duplicates counted once', resetGroen: 'Green: everything is in the starting view.', resetRood: 'Red: a selection is active. Click to return everything to the starting view.',
     hintUit: 'Tip: click a coloured bar or service name to filter the whole dashboard on it; all cards then count only requests with that value. Hover over the name of a skill (or tap it) for an explanation.',
     hintAan: (f, n) => `<b>Filter active:</b> all cards now show only the ${n} requests with ${f}. The other numbers change too; "Mainframe & Linux", for example, then counts only what those requests also ask for. Click the same bar again, the × on the filter or <b>⟲ Reset all</b> to go back.`,
     en: ' and ',
@@ -662,6 +664,7 @@ function teken() {
   const isStandaard = Object.keys(filters).length === 1 && filters.icu === 'ICU-dienst';
   const actief = !isStandaard || dagen !== 182 || !enkel;
   $('reset').classList.toggle('aan', actief);
+  $('reset').title = `${t(actief ? 'resetRood' : 'resetGroen')} ${t('resetTip')}`;
   const fl = Object.entries(filters).filter(([k]) => k !== 'icu').map(([k, v]) => `${t('dim')[k].toLowerCase()} <b>${esc(nm(v))}</b>`);
   $('hint').className = 'hint' + (fl.length ? ' actief' : '');
   $('hint').innerHTML = (filters.icu ? t('hintIcu') + ' ' : t('hintAlles') + ' ') + (fl.length ? t('hintAan', fl.join(t('en')), nf(nu.length)) : t('hintUit'));
