@@ -122,6 +122,8 @@
   .pop .x { border:0; background:none; font-size:20px; line-height:1; cursor:pointer; color:var(--ink2); padding:2px 4px; min-width:32px; min-height:32px; }
   .chip { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; padding:3px 6px 3px 10px; border-radius:999px;
           border:1px solid var(--ink2); background:var(--surface); }
+  .selinfo { margin-top:14px; padding:12px 14px; border-radius:10px; background:var(--series-soft); border:1px solid var(--series); font-size:13.5px; line-height:1.55; color:var(--ink); }
+  .selinfo h4 { margin:0 0 6px; font-size:14px; } .selinfo ul { margin:4px 0 6px; padding-left:18px; } .selinfo li { margin:2px 0; } .selinfo p { margin:4px 0 0; color:var(--ink2); }
   .hint { font-size:13px; color:var(--ink2); margin:-6px 0 14px; }
   .hint.actief { background:var(--series-soft); border:1px solid var(--series); border-radius:10px; padding:8px 12px; color:var(--ink); }
   #reset { background:#1a7f37; border-color:#1a7f37; color:#fff; font-weight:600; }            /* groen: alles staat in de beginstand */
@@ -180,7 +182,8 @@
 
 <div class="grid">
   <div class="card wide"><div class="top"><span class="name" data-t="kIcu"></span><span class="sub" id="s-icu"></span></div>
-    <div class="diensten" id="c-icu"></div></div>
+    <div class="diensten" id="c-icu"></div>
+    <div class="selinfo" id="i-icu" aria-live="polite" hidden></div></div>
   <div class="card wide"><div class="top"><span class="name" data-t="kMarkt"></span><span class="sub" id="s-markt"></span></div>
     <div class="markt" id="c-markt"></div></div>
   <div class="card"><div class="top"><span class="name" data-t="kSkill"></span><span class="sub" data-t="kSkillSub"></span></div>
@@ -211,8 +214,8 @@
 
 <script src="uitleg.js"></script>
 <script src="msal-browser.min.js"></script>
-<script src="salesradar.js?v=1.4.2"></script>
-<script src="ipad.js?v=1.4.2"></script>
+<script src="salesradar.js?v=1.4.3"></script>
+<script src="ipad.js?v=1.4.3"></script>
 <script>
 'use strict';
 // ───────────────────────── vertalingen (standaard Nederlands) ─────────────────────────
@@ -265,6 +268,17 @@ const L = {
     ronde: (st, wanneer, n, vol) => `Laatste ophaalronde: ${wanneer}${n != null ? ` · ${n} nieuwe mail${n === 1 ? '' : 's'}` : ''} · ${st} · volgende: ${vol}`,
     rOk: 'op schema', rAchter: 'ronde gemist, wordt ingehaald', rFout: 'laatste poging mislukt', rBezig: 'bezig met ophalen…', rOm: 'om', vandaag: 'vandaag', morgen: 'morgen',
     popFilter: (k) => `Klik op de gekleurde balk naast <b>${k}</b> om het dashboard op deze term te filteren.`, popGeen: 'Voor deze term is nog geen uitleg vastgelegd.', popSluit: 'Sluiten', popBuiten: 'buiten het ICU-portfolio', popIcu: 'ICU-dienst',
+    selKop: 'Waarom ziet deze kaart er nu anders uit?',
+    selLaatste: (wat, aan) => aan ? `Je klikte op ${wat}: die is als filter toegevoegd.` : `Je klikte nog eens op ${wat}: dat filter is weggehaald.`,
+    selActief: 'Actieve selectie:',
+    selSkill: (v) => `kennis <b>${v}</b>: alleen aanvragen waarin ${v} gevraagd wordt`,
+    selDienst: (v) => `ICU-dienst <b>${v}</b>: alleen aanvragen die bij deze dienst horen`,
+    selAnders: (d, v) => `${d} <b>${v}</b>: alleen aanvragen met deze waarde`,
+    selAlles: 'alle aanvragen, ook buiten het ICU-portfolio (filter "Alleen ICU-diensten" staat uit)',
+    selPeriode: (p) => `periode: afgelopen ${p} (beginstand: 6 maanden)`,
+    selDubbel: 'dubbele aanvragen tellen apart mee (beginstand: 1× tellen)',
+    selEffect: (n, b) => `Gevolg voor deze kaart: hij telt nu <b>${n}</b> ${n === '1' ? 'aanvraag' : 'aanvragen'} in plaats van <b>${b}</b> in de beginstand. Per dienst zie je de top 6 kennis die in díe aanvragen gevraagd wordt; de balken zijn opnieuw geschaald op de hoogste waarde per dienst, en de percentages zijn van ${n === '1' ? 'die ene aanvraag' : `de ${n} aanvragen`} in beeld. Diensten zonder overlap tonen "Geen aanvragen" en schuiven naar achteren, omdat de diensten op aantal aanvragen gesorteerd zijn.`,
+    selTerug: 'Terug naar het vorige beeld: klik nog eens op dezelfde balk, op × bij het filter bovenaan, of op de rode knop "Alles resetten".',
     nooit: 'nog nooit', fout: (t, m) => `Ophalen mislukt (${t}): ${m}`, serverWeg: 'Salesradar-server reageert niet.',
     loginFout: 'Inloggen mislukt:', opnieuw: 'Opnieuw',
     login: (url, code, tot) => `<b>Log één keer in bij Microsoft</b> met een account dat de Sales-mailbox mag lezen.<br>Ga naar <a href="${url}" target="_blank" rel="noopener">${url}</a> en vul deze code in: <span class="code">${code}</span> <span class="sub">(geldig tot ${tot})</span>`,
@@ -331,6 +345,17 @@ const L = {
     ronde: (st, wanneer, n, vol) => `Last fetch: ${wanneer}${n != null ? ` · ${n} new mail${n === 1 ? '' : 's'}` : ''} · ${st} · next: ${vol}`,
     rOk: 'on schedule', rAchter: 'round missed, catching up', rFout: 'last attempt failed', rBezig: 'fetching…', rOm: 'at', vandaag: 'today', morgen: 'tomorrow',
     popFilter: (k) => `Click the coloured bar next to <b>${k}</b> to filter the dashboard on this skill.`, popGeen: 'No explanation recorded for this term yet.', popSluit: 'Close', popBuiten: 'outside the ICU portfolio', popIcu: 'ICU service',
+    selKop: 'Why does this card look different now?',
+    selLaatste: (wat, aan) => aan ? `You clicked ${wat}: it was added as a filter.` : `You clicked ${wat} again: that filter was removed.`,
+    selActief: 'Active selection:',
+    selSkill: (v) => `skill <b>${v}</b>: only requests that ask for ${v}`,
+    selDienst: (v) => `ICU service <b>${v}</b>: only requests that belong to this service`,
+    selAnders: (d, v) => `${d} <b>${v}</b>: only requests with this value`,
+    selAlles: 'all requests, including those outside the ICU portfolio ("ICU services only" is off)',
+    selPeriode: (p) => `period: last ${p} (starting view: 6 months)`,
+    selDubbel: 'duplicate requests counted separately (starting view: counted once)',
+    selEffect: (n, b) => `Effect on this card: it now counts <b>${n}</b> ${n === '1' ? 'request' : 'requests'} instead of <b>${b}</b> in the starting view. Per service you see the top 6 skills requested in <i>those</i> requests; bars are rescaled to the highest value per service, and percentages are of ${n === '1' ? 'that one request' : `the ${n} requests shown`}. Services without overlap show "No requests" and move to the end, because services are sorted by number of requests.`,
+    selTerug: 'Back to the previous view: click the same bar again, the × on the filter at the top, or the red "Reset all" button.',
     nooit: 'never', fout: (t, m) => `Fetch failed (${t}): ${m}`, serverWeg: 'Salesradar server is not responding.',
     loginFout: 'Sign-in failed:', opnieuw: 'Try again',
     login: (url, code, tot) => `<b>Sign in to Microsoft once</b> with an account that may read the Sales mailbox.<br>Go to <a href="${url}" target="_blank" rel="noopener">${url}</a> and enter this code: <span class="code">${code}</span> <span class="sub">(valid until ${tot})</span>`,
@@ -399,7 +424,8 @@ const DIM = {
   kanaal: r => r.kanalen || [r.kanaal], profiel: r => [r.profiel],
 };
 const past = (r) => Object.entries(filters).every(([d, v]) => DIM[d](r).includes(v));
-function zet(d, v) { if (filters[d] === v) delete filters[d]; else filters[d] = v; teken(); }
+let laatste = null;   // laatste klik op een balk of naam: { d, v, aan }
+function zet(d, v) { if (filters[d] === v) delete filters[d]; else filters[d] = v; laatste = { d, v, aan: filters[d] === v }; teken(); }
 const periodeNaam = () => t({ 28: 'p28', 90: 'p90', 182: 'p182', 365: 'p365' }[dagen] || 'p90');
 
 function tel(rijen, get) {
@@ -442,6 +468,25 @@ function icuKaart(rijen) {
     return `<div class="dienst${n ? '' : ' leeg'}" style="border-top:3px solid ${kl}"><h3 data-dim="dienst" data-val="${esc(d)}" title="${esc(t('filterOp', nm(d)))}"><span style="color:var(--ink);font-weight:650"><i class="swl" style="background:${kl}"></i>${esc(nm(d))}</span> <span>${nf(n)}${rijen.length ? ' · ' + pct(n / rijen.length) : ''}</span></h3>
       <div class="bars">${skills.map(([k, c]) => `<div class="row${filters.skill === k ? ' sel' : ''}" data-dim="skill" data-val="${esc(k)}"><span class="lab">${esc(k)}</span><span class="track"><div class="seg" style="width:${(c / hoog) * 100}%;background:${kl}" data-tip="${esc(k)}: ${t('nAanvr', c)}"></div></span><span class="val">${c}</span></div>`).join('') || `<span class="empty" style="grid-column:1/-1">${t('geenKort')}</span>`}</div></div>`;
   }).join('');
+}
+
+function selectieUitleg(nu) {
+  const el = $('i-icu');
+  const std = filters.icu === 'ICU-dienst' && Object.keys(filters).length === 1 && dagen === 182 && enkel;
+  if (std) { el.hidden = true; el.innerHTML = ''; return; }
+  const grens = new Date(Date.now() - 182 * 864e5).toISOString();
+  const beginstand = data.aanvragen.filter(r => !r.dubbel && r.datum >= grens && DIM.icu(r).includes('ICU-dienst')).length;
+  const regels = Object.entries(filters).filter(([d]) => d !== 'icu').map(([d, v]) =>
+    d === 'skill' ? t('selSkill', esc(v)) : d === 'dienst' ? t('selDienst', esc(nm(v))) : t('selAnders', esc(t('dim')[d] || d), esc(nm(v))));
+  if (!filters.icu) regels.push(t('selAlles'));
+  if (dagen !== 182) regels.push(t('selPeriode', periodeNaam()));
+  if (!enkel) regels.push(t('selDubbel'));
+  if (laatste && laatste.aan !== (filters[laatste.d] === laatste.v)) laatste = null;   // verouderd (bijv. via × weggehaald)
+  const wat = laatste ? `${t('dim')[laatste.d] ? t('dim')[laatste.d].toLowerCase() + ' ' : ''}<b>${esc(nm(laatste.v))}</b>` : '';
+  el.innerHTML = `<h4>${t('selKop')}</h4>` + (laatste ? `<div>${t('selLaatste', wat, laatste.aan)}</div>` : '') +
+    `<div style="margin-top:4px">${t('selActief')}</div><ul>${regels.map(x => `<li>${x}</li>`).join('')}</ul>` +
+    `<div>${t('selEffect', nf(nu.length), nf(beginstand))}</div><p>${t('selTerug')}</p>`;
+  el.hidden = false;
 }
 
 function trendKaart(nu, vorig, heeftVorig) {
@@ -669,6 +714,7 @@ function teken() {
   $('hint').className = 'hint' + (fl.length ? ' actief' : '');
   $('hint').innerHTML = (filters.icu ? t('hintIcu') + ' ' : t('hintAlles') + ' ') + (fl.length ? t('hintAan', fl.join(t('en')), nf(nu.length)) : t('hintUit'));
   icuKaart(nu);
+  selectieUitleg(nu);
   marktKaart(nu, vorig, heeftVorig, nuAlles, vorigAlles);
   const gebiedVan = Object.fromEntries(nu.flatMap(r => r.skills.map(s => [s.naam, s.gebied])));
   balken('c-skill', 'm-skill', 'skill', nu, { max: 25, extra: k => gebiedVan[k], kleur: k => kleurDienst(gebiedVan[k]) });
@@ -762,6 +808,7 @@ $('dub').classList.toggle('on', enkel);
 $('dub').onclick = () => { enkel = !enkel; $('dub').classList.toggle('on', enkel); bewaar(); teken(); };
 $('icuonly').onclick = () => zet('icu', 'ICU-dienst');
 $('reset').onclick = () => {
+  laatste = null;
   for (const k of Object.keys(filters)) delete filters[k];
   Object.assign(filters, STANDAARD);
   enkel = true; $('dub').classList.add('on');
