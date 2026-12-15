@@ -1,4 +1,4 @@
-/* Salesradar 1.4.3 — gebundeld uit broncode/src door ipad/bouw.js; niet met de hand wijzigen */
+/* Salesradar 1.4.7 — gebundeld uit broncode/src door ipad/bouw.js; niet met de hand wijzigen */
 (() => {
 const __stub = { fs: { readFileSync() { throw new Error('geen bestand'); } }, path: { join: (...a) => a.join('/'), resolve: () => '' } };
 const __def = {}, __mod = {};
@@ -12,15 +12,18 @@ const path = require('path');
 
 // Expertisegebieden met hun harde kennis (technologieën/producten). Elke term is een regex-fragment
 // (hoofdletterongevoelig, met woordgrenzen). Eerste term is ook de weergavenaam.
+// Let op: '|' scheidt varianten, ook binnen haakjes. Zet dus geen '|' in een (?!…)-uitzondering, maar schrijf (?!a)(?!b).
 const GEBIEDEN = {
   // ── Dienstlijnen van ICU IT (www.icu-it.nl: Mainframe & Linux Systems, Cloud Computing, Container Platforms,
   //    DevOps & Automation, Data Management, middleware/API's (ACCESS), Enterprise IT Solutions, Security, Service Operations)
   'Mainframe & Linux': ['z/?OS', 'COBOL', 'CICS', 'JCL', 'IMS', 'PL/I|PL1', 'RACF', 'Natural/?Adabas|Adabas', 'Mainframe', 'z/?VM|zLinux|Linux on Z',
-                        'RHEL|Red ?Hat( Enterprise Linux)?', 'Linux', 'SUSE', 'AIX', 'Unix', 'Solaris'],
+                        'RHEL|Red ?Hat Enterprise Linux|Red ?Hat(?! ?OpenShift)(?! ?Ansible)(?! ?Satellite)(?! ?JBoss)(?! ?AMQ)(?! ?Fuse)(?! ?Quay)(?! ?3scale)(?! ?Integration)(?! ?Middleware)(?! ?Developer)(?! ?Single Sign)(?! ?SSO)(?! ?Process)(?! ?Decision)(?! ?Data Grid)(?! ?Advanced Cluster)(?! ?ACM)(?! ?ACS)(?! ?Service Mesh)(?! ?Cloud)(?! ?Summit)',
+                        'Linux', 'SUSE|SLES', 'Ubuntu', 'Debian', 'CentOS', 'Rocky ?Linux', 'AlmaLinux|Alma ?Linux', 'Oracle ?Linux|OEL', 'Fedora',
+                        'AIX', 'Unix', 'Solaris'],
   'Cloud computing': ['Azure', 'AWS|Amazon Web Services', 'GCP|Google Cloud', 'VMware|vSphere', 'Nutanix', 'private cloud', 'hybrid cloud|hybride cloud|multicloud|multi-cloud'],
   'Containerplatforms': ['OpenShift', 'Kubernetes|k8s', 'Docker', 'Helm', 'Rancher', 'Tanzu', 'containerplatform|container ?platform'],
   'DevOps & automatisering': ['Ansible', 'Terraform', 'Jenkins', 'GitLab', 'GitHub( Actions)?', 'Azure DevOps', 'ArgoCD|Argo CD', 'Tekton', 'Puppet', 'Chef', 'CI/CD', 'Bash|shell ?scripting', 'PowerShell'],
-  'Data management & databases': ['Db2|DB2', 'Oracle(?! E-?Business)', 'SQL Server|MSSQL', 'PostgreSQL|Postgres', 'MySQL|MariaDB', 'MongoDB', 'Cosmos ?DB', 'Informix', 'Sybase', 'Redis', 'IMS DB', 'data ?pipelines?', 'ETL'],
+  'Data management & databases': ['Db2|DB2', 'Oracle(?! E-?Business)(?! ?Linux)', 'SQL Server|MSSQL', 'PostgreSQL|Postgres', 'MySQL|MariaDB', 'MongoDB', 'Cosmos ?DB', 'Informix', 'Sybase', 'Redis', 'IMS DB', 'data ?pipelines?', 'ETL'],
   'Middleware, API\'s & integratie': ['IBM MQ|MQSeries|WebSphere MQ', 'WebSphere', 'Kafka', 'TIBCO', 'MuleSoft', 'BizTalk', 'IBM ACE|App Connect|IIB', 'API ?Management|Apigee', 'REST ?API|API-first|API ?development', 'microservices?', 'JBoss|WildFly', 'Tomcat', 'DataPower', 'z/?OS Connect', 'Pulsar|Apache Pulsar', 'event[- ]?streaming', 'RabbitMQ', 'NiFi|Apache NiFi'],
   'Enterprise IT solutions': ['Java', '\.NET|dotnet|C#', 'Python', 'JavaScript|TypeScript', 'React', 'Angular', 'Vue\.?js', 'Node\.?js', 'Spring( Boot)?', 'Golang|Go developer', 'Kotlin', 'PHP', 'OutSystems|Mendix', 'Robot Framework', 'JMeter', 'Selenium', 'Cypress', 'Playwright', 'testautomatisering|test automation',
                               'Power ?BI', 'Databricks', 'Snowflake', 'Informatica', 'Qlik', 'Tableau', 'SAS', 'Spark', 'Data ?Factory', 'dbt', 'Synapse'],
@@ -559,5 +562,5 @@ module.exports = { moetOphalen, volgende, vorige, vandaagOm, tijden, tekst };
 
 };
 window.SR = { taxonomie: __req('taxonomie'), classify: __req('classify'), dubbel: __req('dubbel'), planner: __req('planner') };
-window.SR_VERSIE = "1.4.3-ipad";
+window.SR_VERSIE = "1.4.7-ipad";
 })();

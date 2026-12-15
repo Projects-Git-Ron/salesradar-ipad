@@ -56,6 +56,10 @@
   .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr)); gap:16px; }
   .card { background:var(--surface); border:1px solid var(--ring); border-radius:16px; padding:18px 20px 14px; position:relative; min-width:0; }
   .card.wide { grid-column:1/-1; }
+  .titel { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; }
+  .versie { font-size:12px; font-weight:600; border-radius:999px; padding:2px 9px; border:1px solid var(--ring); color:var(--ink2); background:var(--surface); white-space:nowrap; cursor:help; }
+  .versie.ok { color:var(--up); background:var(--up-bg); border-color:transparent; }
+  .versie.oud { color:var(--dn); background:var(--dn-bg); border-color:transparent; }
   .top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:4px 12px; margin-bottom:10px; }
   .name { font-size:14px; color:var(--ink2); font-weight:600; }
   .ref { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12px; color:var(--ink2); margin-top:10px; padding-top:10px; border-top:1px solid var(--grid); }
@@ -159,7 +163,7 @@
 <header>
   <div style="display:flex;align-items:center;gap:14px">
     <img src="logo.svg" alt="" width="52" height="52" style="margin:-6px">
-    <div><h1>Salesradar</h1><div class="sub" id="meta">…</div><div class="ronde" id="ronde" aria-live="polite"></div></div>
+    <div><div class="titel"><h1>Salesradar</h1><span class="versie" id="versie" hidden></span></div><div class="sub" id="meta">…</div><div class="ronde" id="ronde" aria-live="polite"></div></div>
   </div>
   <div class="controls">
     <button data-d="28" data-t="p28"></button><button data-d="90" data-t="p90"></button><button data-d="182" data-t="p182"></button><button data-d="365" data-t="p365"></button>
@@ -214,8 +218,8 @@
 
 <script src="uitleg.js"></script>
 <script src="msal-browser.min.js"></script>
-<script src="salesradar.js?v=1.4.3"></script>
-<script src="ipad.js?v=1.4.3"></script>
+<script src="salesradar.js?v=1.4.7"></script>
+<script src="ipad.js?v=1.4.7"></script>
 <script>
 'use strict';
 // ───────────────────────── vertalingen (standaard Nederlands) ─────────────────────────
@@ -231,6 +235,10 @@ const L = {
     icuOnly: 'Alleen ICU-diensten', icuOnlyTip: 'Alleen aanvragen die passen bij de diensten van ICU IT',
     dubbel: 'Dubbele 1× tellen', dubbelTip: 'Dezelfde aanvraag (zelfde klant, functie en kennis binnen 14 dagen) via meerdere bemiddelaars één keer tellen',
     csv: '⤓ CSV', csvTip: 'Alle aanvragen van deze periode als CSV (Excel)', refreshTip: 'Nu nieuwe mails ophalen',
+    versieOk: '✓ nieuwste versie', versieNieuwer: v => `▲ versie ${v} staat klaar`, versieOkTip: 'Dit is de nieuwste versie die op deze computer is geïnstalleerd.',
+    versieTipMac: v => `Versie ${v} is al geïnstalleerd maar draait nog niet. Klik op Salesradar in het Dock om bij te werken.`,
+    versieTipIpad: v => `Versie ${v} is gepubliceerd. Sluit de app helemaal en open hem opnieuw om bij te werken.`,
+    versieOnbekend: 'Of er een nieuwere versie is, kon niet worden vastgesteld.',
     kIcu: 'Gevraagde kennis per ICU-dienst (top 6 per dienst)', kMarkt: 'Marktbewegingen in de inhuur',
     marktSub: p => `afgelopen ${p} vergeleken met de ${p} daarvoor · binnen de huidige selectie`, marktSubLeeg: p => `afgelopen ${p} · vergelijking volgt zodra de vorige periode compleet is`,
     mInd: 'Indicator', mVorig: 'vorige', mNu: 'nu', mVerschil: 'verschil', mDienst: 'ICU-dienst', mAanvr: 'aanvragen', mTarief: 'mediaan tarief',
@@ -262,7 +270,7 @@ const L = {
     inSel: (n, meer) => `${n} aanvragen · nieuwste eerst${meer ? ' (300 getoond)' : ''} · klik op het onderwerp om de mail in Outlook te openen`,
     kol: ['Datum', 'Onderwerp', 'Eindklant', 'Functie', 'ICU-dienst', 'Harde kennis', 'Uren', 'Tarief', 'Kanaal'],
     geenOnd: '(geen onderwerp)', dub: 'dubbel', uitDomein: 'Afgeleid uit afzenderdomein',
-    dim: { gebied: 'Gebied', dienst: 'ICU-dienst', buiten: 'Gebied', icu: 'Portfolio', functie: 'Functie', klant: 'Klant', skill: 'Kennis', kanaal: 'Kanaal', profiel: 'Profiel' },
+    dim: { gebied: 'Gebied', dienst: 'ICU-dienst', sub: 'ICU-dienst', buiten: 'Gebied', icu: 'Portfolio', functie: 'Functie', klant: 'Klant', skill: 'Kennis', kanaal: 'Kanaal', profiel: 'Profiel' },
     filtersWeg: 'Alle filters weg', filterWeg: 'Filter weghalen',
     meta: (box, op, bezig, vol, n, g) => `${box}${op ? '' : ' · nog nooit opgehaald'} · ${n} mails in deze periode, waarvan ${g} geen aanvraag`,
     ronde: (st, wanneer, n, vol) => `Laatste ophaalronde: ${wanneer}${n != null ? ` · ${n} nieuwe mail${n === 1 ? '' : 's'}` : ''} · ${st} · volgende: ${vol}`,
@@ -289,7 +297,7 @@ const L = {
     <tr><th>Onderdeel</th><th>Hoe bepaald</th></tr>
     <tr><td>Aanvraag</td><td>Minstens 3 aanvraagkenmerken (aanvraag, opdracht, startdatum, uurtarief, uren per week, cv…), of 2 plus een herkende functie, of 1 als de afzender een bekende bemiddelaar is. Antwoorden (RE:), automatische berichten, nieuwsbrieven en eigen uitgaande mails tellen niet; doorgestuurde mails (FW:) van collega's wel. Verzamelmails (bijv. Magnit) worden per aanvraag opgesplitst.</td></tr>
     <tr><td>Harde kennis</td><td>Genoemde technologie of product: OpenShift, Kubernetes, Db2, Oracle, COBOL, CICS, MQ, Kafka, Ansible, Azure, SAP…</td></tr>
-    <tr><td>ICU-dienst</td><td>Elke harde kennis hoort bij één gebied. Negen gebieden volgen de dienstlijnen van ICU IT: Mainframe &amp; Linux, Cloud computing, Containerplatforms, DevOps &amp; automatisering, Data management &amp; databases, Middleware/API's &amp; integratie, Enterprise IT solutions, Security, Service operations &amp; monitoring. De rest (ERP, netwerk, werkplek, informatiebeheer) telt als buiten het portfolio.</td></tr>
+    <tr><td>ICU-dienst</td><td>Elke harde kennis hoort bij één gebied. Negen gebieden volgen de dienstlijnen van ICU IT: Mainframe &amp; Linux, Cloud computing, Containerplatforms, DevOps &amp; automatisering, Data management &amp; databases, Middleware/API's &amp; integratie, Enterprise IT solutions, Security, Service operations &amp; monitoring. De rest (ERP, netwerk, werkplek, informatiebeheer) telt als buiten het portfolio. In de kaart <i>Gevraagde kennis per ICU-dienst</i> staat Mainframe &amp; Linux gesplitst in <b>Mainframe</b> (z/OS, COBOL, CICS, z/VM, …) en <b>Linux</b> (Linux, Red Hat/RHEL, SUSE, Ubuntu, Debian, CentOS, Rocky, Alma, Oracle Linux); Unix, AIX en Solaris staan niet in die kaart. Een aanvraag die beide vraagt telt in allebei.</td></tr>
     <tr><td>Algemene kennis</td><td>Methodes en vaardigheden: Agile, Scrum, ITIL, Prince2, communicatief, stakeholdermanagement…</td></tr>
     <tr><td>Profiel</td><td><span class="sw" style="background:var(--p1)"></span> <b>Specialistisch</b>: 2 of meer harde-kennistermen · <span class="sw" style="background:var(--p2)"></span> <b>Gemengd</b>: precies 1 · <span class="sw" style="background:var(--p3)"></span> <b>Generiek</b>: geen.</td></tr>
     <tr><td>Eindklant</td><td>1) een regel als "Klant:" of "Opdrachtgever:"; 2) een zin als "Voor onze opdrachtgever … zoeken wij"; 3) het onderwerp ("Belastingdienst 12425 | …"); 4) een bekende organisatie in de tekst; 5) het domein van een directe afzender. Noemt een bemiddelaar geen naam, dan "Vertrouwelijk" of "Onbekend".</td></tr>
@@ -308,6 +316,10 @@ const L = {
     icuOnly: 'ICU services only', icuOnlyTip: 'Only requests that match the services of ICU IT',
     dubbel: 'Count duplicates once', dubbelTip: 'Count the same request (same client, role and skills within 14 days) via several agencies once',
     csv: '⤓ CSV', csvTip: 'All requests in this period as CSV (Excel)', refreshTip: 'Fetch new mails now',
+    versieOk: '✓ latest version', versieNieuwer: v => `▲ version ${v} is ready`, versieOkTip: 'This is the latest version installed on this computer.',
+    versieTipMac: v => `Version ${v} is installed but not running yet. Click Salesradar in the Dock to update.`,
+    versieTipIpad: v => `Version ${v} has been published. Fully close the app and open it again to update.`,
+    versieOnbekend: 'Could not determine whether a newer version exists.',
     kIcu: 'Requested skills per ICU service (top 6 per service)', kMarkt: 'Contracting market movements',
     marktSub: p => `last ${p} compared with the ${p} before · within the current selection`, marktSubLeeg: p => `last ${p} · comparison follows once the previous period is complete`,
     mInd: 'Indicator', mVorig: 'previous', mNu: 'now', mVerschil: 'change', mDienst: 'ICU service', mAanvr: 'requests', mTarief: 'median rate',
@@ -339,7 +351,7 @@ const L = {
     inSel: (n, meer) => `${n} requests · newest first${meer ? ' (300 shown)' : ''} · click a subject to open the mail in Outlook`,
     kol: ['Date', 'Subject', 'End client', 'Role', 'ICU service', 'Hard skills', 'Hours', 'Rate', 'Channel'],
     geenOnd: '(no subject)', dub: 'duplicate', uitDomein: 'Derived from sender domain',
-    dim: { gebied: 'Area', dienst: 'ICU service', buiten: 'Area', icu: 'Portfolio', functie: 'Role', klant: 'Client', skill: 'Skill', kanaal: 'Channel', profiel: 'Profile' },
+    dim: { gebied: 'Area', dienst: 'ICU service', sub: 'ICU service', buiten: 'Area', icu: 'Portfolio', functie: 'Role', klant: 'Client', skill: 'Skill', kanaal: 'Channel', profiel: 'Profile' },
     filtersWeg: 'Clear all filters', filterWeg: 'Remove filter',
     meta: (box, op, bezig, vol, n, g) => `${box}${op ? '' : ' · never fetched'} · ${n} mails in this period, ${g} of which no request`,
     ronde: (st, wanneer, n, vol) => `Last fetch: ${wanneer}${n != null ? ` · ${n} new mail${n === 1 ? '' : 's'}` : ''} · ${st} · next: ${vol}`,
@@ -366,7 +378,7 @@ const L = {
     <tr><th>Item</th><th>How it is determined</th></tr>
     <tr><td>Request</td><td>At least 3 request markers (request, assignment, start date, hourly rate, hours per week, CV…), or 2 plus a recognised role, or 1 if the sender is a known agency. Replies (RE:), automatic messages, newsletters and own outgoing mails do not count; forwarded mails (FW:) from colleagues do. Digest mails (e.g. Magnit) are split per request.</td></tr>
     <tr><td>Hard skills</td><td>A named technology or product: OpenShift, Kubernetes, Db2, Oracle, COBOL, CICS, MQ, Kafka, Ansible, Azure, SAP…</td></tr>
-    <tr><td>ICU service</td><td>Each hard skill belongs to one area. Nine areas follow the service lines of ICU IT: Mainframe &amp; Linux, Cloud computing, Container platforms, DevOps &amp; automation, Data management &amp; databases, Middleware/APIs &amp; integration, Enterprise IT solutions, Security, Service operations &amp; monitoring. The rest (ERP, network, workplace, records management) counts as outside the portfolio.</td></tr>
+    <tr><td>ICU service</td><td>Each hard skill belongs to one area. Nine areas follow the service lines of ICU IT: Mainframe &amp; Linux, Cloud computing, Container platforms, DevOps &amp; automation, Data management &amp; databases, Middleware/APIs &amp; integration, Enterprise IT solutions, Security, Service operations &amp; monitoring. The rest (ERP, network, workplace, records management) counts as outside the portfolio. In the card <i>Requested skills per ICU service</i>, Mainframe &amp; Linux is split into <b>Mainframe</b> (z/OS, COBOL, CICS, z/VM, …) and <b>Linux</b> (Linux, Red Hat/RHEL, SUSE, Ubuntu, Debian, CentOS, Rocky, Alma, Oracle Linux); Unix, AIX and Solaris are left out of that card. A request asking for both counts in both.</td></tr>
     <tr><td>Generic skills</td><td>Methods and soft skills: Agile, Scrum, ITIL, Prince2, communication, stakeholder management…</td></tr>
     <tr><td>Profile</td><td><span class="sw" style="background:var(--p1)"></span> <b>Specialist</b>: 2 or more hard-skill terms · <span class="sw" style="background:var(--p2)"></span> <b>Mixed</b>: exactly 1 · <span class="sw" style="background:var(--p3)"></span> <b>Generic</b>: none.</td></tr>
     <tr><td>End client</td><td>1) a line such as "Klant:" or "Opdrachtgever:"; 2) a sentence like "Voor onze opdrachtgever … zoeken wij"; 3) the subject ("Belastingdienst 12425 | …"); 4) a known organisation in the text; 5) the domain of a direct sender. If an agency names no client: "Confidential" or "Unknown".</td></tr>
@@ -412,12 +424,26 @@ const filters = { ...STANDAARD };
 try { const s = JSON.parse(localStorage.getItem('salesradar') || '{}'); if (s.dagen) dagen = s.dagen; if (s.enkel === false) enkel = false; } catch {}
 function bewaar() { try { localStorage.setItem('salesradar', JSON.stringify({ dagen, enkel, taal })); } catch {} }
 
-const kleurDienst = (d) => { const i = ICU.indexOf(d); return i >= 0 && i < 9 ? `var(--c${i + 1})` : 'var(--other)'; };
+// Mainframe & Linux is één ICU-dienst; in de kaart "Gevraagde kennis per ICU-dienst" tonen we Mainframe en Linux los.
+// Linux = de Linux-varianten in LINUX_KENNIS; Unix, AIX en Solaris zijn niet interessant en blijven buiten de kaart.
+// Alle overige kennis van die dienst (z/OS, COBOL, CICS, z/VM, …) telt als Mainframe.
+const ML = 'Mainframe & Linux', ML_SUB = ['Mainframe', 'Linux'];
+const LINUX_KENNIS = new Set(['Linux', 'RHEL', 'SUSE', 'Ubuntu', 'Debian', 'CentOS', 'Rocky Linux', 'AlmaLinux', 'Oracle Linux', 'Fedora']);
+const NIET_IN_KAART = new Set(['Unix', 'AIX', 'Solaris']);
+const subVan = (k) => NIET_IN_KAART.has(k) ? null : LINUX_KENNIS.has(k) ? 'Linux' : 'Mainframe';
+function subDiensten(r) {
+  if (!(r.icuGebieden || []).includes(ML)) return [];
+  const ml = r.skills.filter(x => x.gebied === ML);
+  if (!ml.length) return [r.functie === 'Systeem- / applicatiebeheerder' ? 'Linux' : 'Mainframe'];   // alleen via de functie ingedeeld
+  return [...new Set(ml.map(x => subVan(x.naam)).filter(Boolean))];                                // alleen Unix/AIX/Solaris: niet in de kaart
+}
+const kleurDienst = (d) => { if (ML_SUB.includes(d)) d = ML; const i = ICU.indexOf(d); return i >= 0 && i < 9 ? `var(--c${i + 1})` : 'var(--other)'; };
 const pijl = (d, eenheid = '%', pill = false) => d == null ? '' : d === 0 ? '<span class="gelijk">=</span>'
   : `<span class="${pill ? (d > 0 ? 'pill-up' : 'pill-dn') : (d > 0 ? 'up' : 'dn')}">${d > 0 ? '▲ +' : '▼ '}${d}${eenheid}</span>`;
 const DIM = {
   gebied: r => r.gebieden,
   dienst: r => r.icuGebieden || [],
+  sub: subDiensten,
   buiten: r => r.gebieden.filter(g => !ICU.includes(g) && g !== 'Overig'),
   icu: r => [r.icu ? 'ICU-dienst' : 'Buiten portfolio'],
   functie: r => [r.functie], klant: r => [r.klant], skill: r => r.skills.map(s => s.naam),
@@ -456,16 +482,26 @@ function balken(el, meer, dim, rijen, { max = 12, extra = null, kleur = null } =
   $(meer).textContent = rest.length ? t('meer', rest.length, nf(rest.reduce((s, x) => s + x[1], 0))) : '';
 }
 
+// Vaste volgorde in de kaart: van de techniek-stack (besturingssystemen, platforms, middleware, databases, security)
+// via applicaties naar processen. Onbekende diensten (bijv. via taxonomie.json) komen achteraan, op aantal.
+const KAART_VOLGORDE = ['Mainframe', 'Linux', 'Cloud computing', 'Containerplatforms', "Middleware, API's & integratie",
+  'Data management & databases', 'Security', 'Enterprise IT solutions', 'DevOps & automatisering', 'Service operations & monitoring'];
+const plekInKaart = (d) => { const i = KAART_VOLGORDE.indexOf(d); return i < 0 ? 99 : i; };
+
 function icuKaart(rijen) {
-  const per = ICU.map(d => {
+  const per = ICU.flatMap(d => {
+    if (d === ML) return ML_SUB.map(sd => {
+      const rd = rijen.filter(r => subDiensten(r).includes(sd));
+      return { d: sd, dim: 'sub', n: rd.length, skills: tel(rd, r => r.skills.filter(x => x.gebied === ML && subVan(x.naam) === sd).map(x => x.naam)).slice(0, 6) };
+    });
     const rd = rijen.filter(r => (r.icuGebieden || []).includes(d));
-    return { d, n: rd.length, skills: tel(rd, r => r.skills.filter(x => x.gebied === d).map(x => x.naam)).slice(0, 6) };
-  }).sort((a, b) => b.n - a.n);
+    return [{ d, dim: 'dienst', n: rd.length, skills: tel(rd, r => r.skills.filter(x => x.gebied === d).map(x => x.naam)).slice(0, 6) }];
+  }).sort((a, b) => plekInKaart(a.d) - plekInKaart(b.d) || b.n - a.n);
   const totIcu = rijen.filter(r => r.icu).length;
   $('s-icu').textContent = t('icuSub', nf(totIcu), nf(rijen.length), rijen.length ? pct(totIcu / rijen.length) : '–');
-  $('c-icu').innerHTML = per.map(({ d, n, skills }) => {
+  $('c-icu').innerHTML = per.map(({ d, dim, n, skills }) => {
     const hoog = skills.length ? skills[0][1] : 1, kl = kleurDienst(d);
-    return `<div class="dienst${n ? '' : ' leeg'}" style="border-top:3px solid ${kl}"><h3 data-dim="dienst" data-val="${esc(d)}" title="${esc(t('filterOp', nm(d)))}"><span style="color:var(--ink);font-weight:650"><i class="swl" style="background:${kl}"></i>${esc(nm(d))}</span> <span>${nf(n)}${rijen.length ? ' · ' + pct(n / rijen.length) : ''}</span></h3>
+    return `<div class="dienst${n ? '' : ' leeg'}" style="border-top:3px solid ${kl}"><h3 data-dim="${dim}" data-val="${esc(d)}" title="${esc(t('filterOp', nm(d)))}"><span style="color:var(--ink);font-weight:650"><i class="swl" style="background:${kl}"></i>${esc(nm(d))}</span> <span>${nf(n)}${rijen.length ? ' · ' + pct(n / rijen.length) : ''}</span></h3>
       <div class="bars">${skills.map(([k, c]) => `<div class="row${filters.skill === k ? ' sel' : ''}" data-dim="skill" data-val="${esc(k)}"><span class="lab">${esc(k)}</span><span class="track"><div class="seg" style="width:${(c / hoog) * 100}%;background:${kl}" data-tip="${esc(k)}: ${t('nAanvr', c)}"></div></span><span class="val">${c}</span></div>`).join('') || `<span class="empty" style="grid-column:1/-1">${t('geenKort')}</span>`}</div></div>`;
   }).join('');
 }
@@ -477,7 +513,7 @@ function selectieUitleg(nu) {
   const grens = new Date(Date.now() - 182 * 864e5).toISOString();
   const beginstand = data.aanvragen.filter(r => !r.dubbel && r.datum >= grens && DIM.icu(r).includes('ICU-dienst')).length;
   const regels = Object.entries(filters).filter(([d]) => d !== 'icu').map(([d, v]) =>
-    d === 'skill' ? t('selSkill', esc(v)) : d === 'dienst' ? t('selDienst', esc(nm(v))) : t('selAnders', esc(t('dim')[d] || d), esc(nm(v))));
+    d === 'skill' ? t('selSkill', esc(v)) : d === 'dienst' || d === 'sub' ? t('selDienst', esc(nm(v))) : t('selAnders', esc(t('dim')[d] || d), esc(nm(v))));
   if (!filters.icu) regels.push(t('selAlles'));
   if (dagen !== 182) regels.push(t('selPeriode', periodeNaam()));
   if (!enkel) regels.push(t('selDubbel'));
@@ -690,6 +726,26 @@ document.addEventListener('mouseout', (e) => {
   }
 });
 
+// Versie naast de titel: welke versie draait en of dat de nieuwste is.
+// Mac: vergeleken met de app die de dagelijkse update in Mijn Tools zet; iPad: met de gepubliceerde VERSION.
+function versieHoger(a, b) {   // waar als a hoger is dan b (1.10.0 > 1.9.9); achtervoegsel als -ipad telt niet mee
+  const p = v => String(v || '').replace(/-.*$/, '').split('.').map(x => parseInt(x, 10) || 0);
+  const x = p(a), y = p(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+}
+function toonVersie(m) {
+  const el = $('versie'); if (!el) return;
+  const ipad = /-ipad$/.test(m.versie || ''), nu = String(m.versie || '').replace(/-ipad$/, '');
+  if (!nu || nu === 'dev') { el.hidden = true; return; }
+  const laatste = m.laatsteVersie ? String(m.laatsteVersie).trim() : '';
+  const nieuwer = !!laatste && versieHoger(laatste, nu);
+  el.hidden = false;
+  el.className = 'versie' + (nieuwer ? ' oud' : laatste ? ' ok' : '');
+  el.textContent = `v${nu}` + (nieuwer ? ` · ${t('versieNieuwer', laatste)}` : laatste ? ` · ${t('versieOk')}` : '');
+  el.title = nieuwer ? t(ipad ? 'versieTipIpad' : 'versieTipMac', laatste) : laatste ? t('versieOkTip') : t('versieOnbekend');
+}
+
 function teken() {
   if (!data) return;
   const grens = new Date(Date.now() - dagen * 864e5).toISOString(), grensV = new Date(Date.now() - 2 * dagen * 864e5).toISOString();
@@ -748,6 +804,7 @@ function rondeTekst(m) {
 
 function metaTekst(m) {
   const f = (s) => s ? new Date(s).toLocaleString(t('loc'), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : t('nooit');
+  toonVersie(m);
   $('meta').textContent = t('meta', m.mailbox, m.laatsteOphaal, m.bezig, f(m.volgendeOphaal), nf(m.mailsInPeriode), nf(m.geenAanvraag));
   rondeTekst(m);
   const err = $('err');

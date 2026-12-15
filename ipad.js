@@ -121,6 +121,9 @@
   }
 
   let bezig = false, foutStatus = null, laatsteNieuw = null;
+  // Gepubliceerde versie (buiten de cache om): hoger dan SR_VERSIE = de app op het beginscherm draait nog een oude kopie
+  let laatsteVersie = null;
+  fetch('VERSION', { cache: 'no-store' }).then(r => (r.ok ? r.text() : null)).then(v => { laatsteVersie = v ? v.trim() : null; }).catch(() => {});
   async function ophalen(reden = 'gepland') {
     if (bezig) return;
     bezig = true;
@@ -169,7 +172,7 @@
     const fout = foutStatus || (inlogFout ? { time: new Date().toISOString(), message: inlogFout, code: 'inloggen' } : null);
     return {
       meta: {
-        dubbelVenster: 21, versie: window.SR_VERSIE, mailbox: CFG.mailbox, dagen, laatsteOphaal: db.laatsteOphaal,
+        dubbelVenster: 21, versie: window.SR_VERSIE, laatsteVersie, mailbox: CFG.mailbox, dagen, laatsteOphaal: db.laatsteOphaal,
         laatsteNieuw: laatsteNieuw ?? db.laatsteNieuw ?? null, bezig, fout,
         achter: !!db.laatsteOphaal && SR.planner.moetOphalen(Date.now(), db.laatsteOphaal, CFG.tijden),
         volgendeOphaal: new Date(SR.planner.volgende(Date.now(), CFG.tijden)).toISOString(), ophaalTijd: CFG.tijden,
