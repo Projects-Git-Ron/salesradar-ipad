@@ -226,8 +226,8 @@
 
 <script src="uitleg.js"></script>
 <script src="msal-browser.min.js"></script>
-<script src="salesradar.js?v=1.4.8"></script>
-<script src="ipad.js?v=1.4.8"></script>
+<script src="salesradar.js?v=1.4.9"></script>
+<script src="ipad.js?v=1.4.9"></script>
 <script>
 'use strict';
 // ───────────────────────── vertalingen (standaard Nederlands) ─────────────────────────
@@ -574,6 +574,7 @@ function marktKaart(nu, vorig, heeftVorig, nuAlles = nu, vorigAlles = vorig) {
   const fmt = (v, s) => v == null ? '–' : s === 'euro' ? '€ ' + nf(Math.round(v)) : s === 'pct' ? pct(v) : s === 'getal1' ? dec(v) : nf(Math.round(v));
   const vers = (a, b, s) => {
     if (a == null || b == null || !heeftVorig) return '';
+    if (s === 'n' && b < 5) return '';        // te kleine basis: 1 → 84 is geen zinvolle +8300%
     const d = s === 'pct' ? Math.round((a - b) * 100) : b ? Math.round((a / b - 1) * 100) : null;
     return pijl(d, s === 'pct' ? ' ' + t('pp') : '%', true);
   };
@@ -776,7 +777,13 @@ function teken() {
   const vorigAlles = basis.filter(r => r.datum >= grensV && r.datum < grens && pastZonderIcu(r));
   const vorig = basis.filter(r => r.datum >= grensV && r.datum < grens && past(r));
   // vorige periode alleen vergelijken als die (bijna) helemaal is opgehaald
-  const heeftVorig = !!data.meta.eersteMail && Date.parse(data.meta.eersteMail) <= Date.parse(grensV) + 7 * 864e5;
+  // Alleen vergelijken als de vorige periode echt gevuld is. De oudste mail alleen zegt te weinig: één losse
+  // oude mail liet eerder een vrijwel lege periode (4 aanvragen tegen 374) als 'compleet' meetellen (+9250%).
+  // Eis daarom ook: minstens 40% zoveel aanvragen als nu, en aanvragen in minstens 70% van de weken.
+  const allesNu = basis.filter(r => r.datum >= grens), allesVorig = basis.filter(r => r.datum >= grensV && r.datum < grens);
+  const wekenMetVorig = new Set(allesVorig.map(r => Math.floor((Date.parse(r.datum) - Date.parse(grensV)) / (7 * 864e5)))).size;
+  const heeftVorig = !!data.meta.eersteMail && Date.parse(data.meta.eersteMail) <= Date.parse(grensV) + 7 * 864e5
+    && allesVorig.length >= 0.4 * allesNu.length && wekenMetVorig >= Math.ceil(0.7 * dagen / 7);
   const dubbelWeg = enkel ? data.aanvragen.filter(r => r.dubbel && r.datum >= grens && past(r)).length : 0;
   tegels(nu, vorig, heeftVorig, dubbelWeg, nuAlles, vorigAlles);
   $('chips').innerHTML = Object.entries(filters).map(([k, v]) => `<span class="chip">${t('dim')[k]}: ${esc(nm(v))} <button data-weg="${k}" aria-label="${esc(t('filterWeg'))}">×</button></span>`).join('') +
