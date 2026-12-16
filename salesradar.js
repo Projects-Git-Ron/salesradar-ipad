@@ -1,4 +1,4 @@
-/* Salesradar 1.4.7 — gebundeld uit broncode/src door ipad/bouw.js; niet met de hand wijzigen */
+/* Salesradar 1.4.8 — gebundeld uit broncode/src door ipad/bouw.js; niet met de hand wijzigen */
 (() => {
 const __stub = { fs: { readFileSync() { throw new Error('geen bestand'); } }, path: { join: (...a) => a.join('/'), resolve: () => '' } };
 const __def = {}, __mod = {};
@@ -562,5 +562,5 @@ module.exports = { moetOphalen, volgende, vorige, vandaagOm, tijden, tekst };
 
 };
 window.SR = { taxonomie: __req('taxonomie'), classify: __req('classify'), dubbel: __req('dubbel'), planner: __req('planner') };
-window.SR_VERSIE = "1.4.7-ipad";
+window.SR_VERSIE = "1.4.8-ipad";
 })();

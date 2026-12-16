@@ -83,7 +83,15 @@
   .dienst .bars { grid-template-columns:minmax(70px,max-content) 1fr 2.4em; font-size:12px; }
   .dienst .bars .track { height:12px; }
   .trend { display:grid; grid-template-columns:1fr auto auto auto; align-items:center; gap:3px 14px; font-size:13px; font-variant-numeric:tabular-nums; }
-  .markt { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:8px 32px; }
+  .markt { display:grid; grid-template-columns:1fr; gap:18px 40px; align-items:start; }
+  @media (min-width:1100px) { .markt { grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); } }
+  .markt h4 { margin:0 0 4px; font-size:13px; font-weight:650; color:var(--ink); }
+  .markt .blok { min-width:0; overflow-x:auto; }
+  .mt .grp th { border-bottom:0; padding-bottom:0; color:var(--muted); font-weight:500; font-size:12px; text-align:center; }
+  .mt .naam { display:flex; align-items:center; gap:6px; white-space:nowrap; }
+  .mt .naam .swl { flex:none; margin:0; }
+  .mt .pill-up, .mt .pill-dn { min-width:58px; text-align:center; box-sizing:border-box; }
+  .mt td.sep, .mt th.sep { padding-left:22px; }
   .mt { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
   .mt th { text-align:right; font-weight:600; color:var(--ink2); padding:4px 0 4px 12px; border-bottom:1px solid var(--grid); white-space:nowrap; }
   .mt th:first-child, .mt td:first-child { text-align:left; padding-left:0; }
@@ -218,8 +226,8 @@
 
 <script src="uitleg.js"></script>
 <script src="msal-browser.min.js"></script>
-<script src="salesradar.js?v=1.4.7"></script>
-<script src="ipad.js?v=1.4.7"></script>
+<script src="salesradar.js?v=1.4.8"></script>
+<script src="ipad.js?v=1.4.8"></script>
 <script>
 'use strict';
 // ───────────────────────── vertalingen (standaard Nederlands) ─────────────────────────
@@ -242,6 +250,7 @@ const L = {
     kIcu: 'Gevraagde kennis per ICU-dienst (top 6 per dienst)', kMarkt: 'Marktbewegingen in de inhuur',
     marktSub: p => `afgelopen ${p} vergeleken met de ${p} daarvoor · binnen de huidige selectie`, marktSubLeeg: p => `afgelopen ${p} · vergelijking volgt zodra de vorige periode compleet is`,
     mInd: 'Indicator', mVorig: 'vorige', mNu: 'nu', mVerschil: 'verschil', mDienst: 'ICU-dienst', mAanvr: 'aanvragen', mTarief: 'mediaan tarief',
+    mAlgemeen: 'Markt in het algemeen', mPerDienst: 'Per ICU-dienst', mAanvrKop: 'Aanvragen', mTariefKop: 'Mediaan tarief',
     iWeek: 'Unieke aanvragen per week', iTarief: 'Mediaan maximumtarief (€/uur)', iZzp: 'ZZP uitgesloten (van aanvragen die het noemen)', iLooptijd: 'Mediaan looptijd (maanden)',
     iPubliek: 'Publieke sector (van bekende klanten)', iSpec: 'Specialistisch profiel', iIcu: 'Past bij ICU-diensten (van alle aanvragen)', iBem: 'Via bemiddelaar',
     iBemN: 'Actieve bemiddelaars', iNieuwBem: 'Nieuwe bemiddelaars (niet in vorige periode)', iUren: 'Mediaan uren per week',
@@ -323,6 +332,7 @@ const L = {
     kIcu: 'Requested skills per ICU service (top 6 per service)', kMarkt: 'Contracting market movements',
     marktSub: p => `last ${p} compared with the ${p} before · within the current selection`, marktSubLeeg: p => `last ${p} · comparison follows once the previous period is complete`,
     mInd: 'Indicator', mVorig: 'previous', mNu: 'now', mVerschil: 'change', mDienst: 'ICU service', mAanvr: 'requests', mTarief: 'median rate',
+    mAlgemeen: 'Market overall', mPerDienst: 'Per ICU service', mAanvrKop: 'Requests', mTariefKop: 'Median rate',
     iWeek: 'Unique requests per week', iTarief: 'Median maximum rate (€/hour)', iZzp: 'Freelancers excluded (of requests stating it)', iLooptijd: 'Median duration (months)',
     iPubliek: 'Public sector (of known clients)', iSpec: 'Specialist profile', iIcu: 'Matches ICU services (of all requests)', iBem: 'Via agency',
     iBemN: 'Active agencies', iNieuwBem: 'New agencies (not in previous period)', iUren: 'Median hours per week',
@@ -571,14 +581,24 @@ function marktKaart(nu, vorig, heeftVorig, nuAlles = nu, vorigAlles = vorig) {
   const tabel1 = `<table class="mt">${kop}${ind.map(([naam, f, s]) => { const a = f(nu), b = heeftVorig ? f(vorig) : null;
     return `<tr><td>${naam}</td>${heeftVorig ? `<td>${fmt(b, s)}</td>` : ''}<td>${fmt(a, s)}</td>${heeftVorig ? `<td>${vers(a, b, s)}</td>` : ''}</tr>`; }).join('')}
     ${heeftVorig ? `<tr><td>${t('iNieuwBem')}</td><td></td><td colspan="2">${[...bemNu].filter(x => !bemV.has(x)).map(x => esc(nm(x))).join(', ') || '–'}</td></tr>` : ''}</table>`;
-  const per = ICU.map(d => { const a = nu.filter(r => (r.icuGebieden || []).includes(d)), b = vorig.filter(r => (r.icuGebieden || []).includes(d));
-    return { d, a, b, ta: mediaan(a.map(x => x.tarief)), tb: mediaan(b.map(x => x.tarief)) }; }).filter(x => x.a.length || x.b.length)
-    .sort((x, y) => (y.a.length - y.b.length) - (x.a.length - x.b.length));
-  const hoogA = Math.max(1, ...per.map(x => x.a.length));
-  const tabel2 = `<table class="mt"><tr><th>${t('mDienst')}</th>${heeftVorig ? `<th>${t('mAanvr')} ${t('mVorig')}</th>` : ''}<th>${t('mAanvr')} ${t('mNu')}</th>${heeftVorig ? `<th>${t('mVerschil')}</th>` : ''}<th>${t('mTarief')}</th></tr>
-    ${per.map(x => `<tr data-dim="dienst" data-val="${esc(x.d)}" style="cursor:pointer"><td><i class="swl" style="background:${kleurDienst(x.d)}"></i>${esc(nm(x.d))}</td>${heeftVorig ? `<td>${x.b.length}</td>` : ''}<td><span class="mini" style="width:${Math.round(x.a.length / hoogA * 60)}px;background:${kleurDienst(x.d)}"></span>${x.a.length}</td>${heeftVorig ? `<td>${vers(x.a.length, x.b.length, 'n')}</td>` : ''}<td>${fmt(x.ta, 'euro')}${heeftVorig && x.ta && x.tb ? ` <span class="sub">(${fmt(x.tb, 'euro')})</span>` : ''}</td></tr>`).join('')}</table>`;
+  // Per ICU-dienst: zelfde diensten en volgorde als de kaart 'Gevraagde kennis per ICU-dienst' (Mainframe en Linux apart)
+  const diensten = ICU.flatMap(d => d === ML ? ML_SUB.map(sd => ({ d: sd, dim: 'sub', in: r => subDiensten(r).includes(sd) }))
+    : [{ d, dim: 'dienst', in: r => (r.icuGebieden || []).includes(d) }]);
+  const per = diensten.map(x => { const a = nu.filter(x.in), b = vorig.filter(x.in);
+    return { ...x, a, b, ta: mediaan(a.map(r => r.tarief)), tb: mediaan(b.map(r => r.tarief)) }; })
+    .filter(x => x.a.length || x.b.length)
+    .sort((x, y) => plekInKaart(x.d) - plekInKaart(y.d));
+  const kol = heeftVorig
+    ? `<tr class="grp"><th></th><th colspan="3">${t('mAanvrKop')}</th><th colspan="2" class="sep">${t('mTariefKop')}</th></tr>
+       <tr><th>${t('mDienst')}</th><th>${t('mVorig')}</th><th>${t('mNu')}</th><th>${t('mVerschil')}</th><th class="sep">${t('mVorig')}</th><th>${t('mNu')}</th></tr>`
+    : `<tr><th>${t('mDienst')}</th><th>${t('mAanvr')}</th><th class="sep">${t('mTarief')}</th></tr>`;
+  const tabel2 = `<table class="mt">${kol}${per.map(x => `<tr data-dim="${x.dim}" data-val="${esc(x.d)}" style="cursor:pointer">` +
+      `<td><span class="naam"><i class="swl" style="background:${kleurDienst(x.d)}"></i>${esc(nm(x.d))}</span></td>` +
+      (heeftVorig ? `<td>${nf(x.b.length)}</td><td>${nf(x.a.length)}</td><td>${vers(x.a.length, x.b.length, 'n')}</td><td class="sep">${fmt(x.tb, 'euro')}</td><td>${fmt(x.ta, 'euro')}</td>`
+                  : `<td>${nf(x.a.length)}</td><td class="sep">${fmt(x.ta, 'euro')}</td>`) + `</tr>`).join('')}</table>`;
   $('s-markt').textContent = heeftVorig ? t('marktSub', periodeNaam()) : t('marktSubLeeg', periodeNaam());
-  $('c-markt').innerHTML = tabel1 + tabel2 + (heeftVorig ? `<div class="ref" style="grid-column:1/-1"><span>${t('kleurUitleg')}</span></div>` : '');
+  $('c-markt').innerHTML = `<div class="blok"><h4>${t('mAlgemeen')}</h4>${tabel1}</div><div class="blok"><h4>${t('mPerDienst')}</h4>${tabel2}</div>` +
+    (heeftVorig ? `<div class="ref" style="grid-column:1/-1"><span>${t('kleurUitleg')}</span></div>` : '');
 }
 
 function profielKaart(rijen) {
